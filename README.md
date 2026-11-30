@@ -1,0 +1,119 @@
+# D75Gateway
+
+**Version 0.8.0rc2** | Linux, Raspberry Pi and WSL2 | [Project repository](https://github.com/drzh/D75Gateway)
+
+A lightweight D-STAR Bluetooth gateway for the Kenwood TH-D75. It runs on Linux with Python 3.7+ and a Bluetooth controller supporting classic RFCOMM. The core gateway uses only the Python standard library.
+
+D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The v0.7.2 baseline has been tested by the project owner on both platforms; this release candidate requires a new hardware regression pass. Native Windows and macOS are not currently supported.
+
+## Features
+
+- REF (DPlus), XRF (DExtra), DCS, and XLX via DCS or DExtra.
+- Local Echo, Info, link/unlink announcements, Bluetooth and network recovery.
+- Optional persistent link intent, including explicit unlink and server refusal handling.
+- English and Simplified Chinese web dashboard, favorites, Last Heard, and independent voice settings.
+- Optional Mandarin AMBE generation, compact token spacing, whole-identifier clips and local voice preview.
+- Managed HTTPS reflector host lists, configurable fallback sources, local overrides, background refresh and status reporting.
+
+## Quick start
+
+Clone the repository and run from its root. If you downloaded a source archive instead, extract it and enter the `D75Gateway` directory. Installation with pip is optional.
+
+```bash
+git clone https://github.com/drzh/D75Gateway.git
+cd D75Gateway
+```
+
+```bash
+python3 -m d75gateway.resource_setup --init-dirs
+python3 -m d75gateway --help
+python3 -m tests.run_offline
+```
+
+The source distribution does not include real AMBE banks or host lists. Import assets from your own existing installation or another authorized source:
+
+```bash
+python3 -m d75gateway.resource_setup
+python3 -m d75gateway.resource_setup --check
+python3 -m d75gateway --callsign N0CALL --self-test
+```
+
+Use `--hosts-from DIR` and `--audio-from DIR` to import from explicit locations, or `--download-missing` to fetch missing host lists if the configured sources are reachable. See [runtime resources](docs/resources.md) and [managed host lists](docs/hosts.md). `N0CALL` and the MAC address below are placeholders; use your own authorized amateur radio callsign and radio address. The legacy `d75_web_gateway.py` entry point still works when deployed alongside the complete `d75gateway/` package.
+
+For a writable development environment, optional installation is available:
+
+```bash
+python3 -m pip install .
+d75gateway --help
+```
+
+## Run on Linux or Pi-Star
+
+Pair the TH-D75 with Linux and select Bluetooth Reflector Terminal Mode. Stop any other gateway using the radio, including D75Link if it is installed and active. Do not run two gateways against the same Bluetooth radio. The program does not install or manage system services.
+
+The following starts in listen-only mode. Add `--enable-tx` only after verifying reception and when authorized to transmit.
+
+```bash
+sudo python3 -m d75gateway \
+  --callsign N0CALL \
+  --address 00:11:22:33:44:55 \
+  --reflector REF030C \
+  --language en_US \
+  --state-file /tmp/d75gateway-state.json \
+  --network --run
+```
+
+The initial reflector must resolve from the local host catalog or a successful bootstrap download. A usable partial local catalog can start without waiting for HTTP downloads; any missing tables are refreshed in the background when enabled. To run without any host download attempts, add `--hosts-offline` (local host records are still required in network mode). The gateway accepts an explicitly absent D75Link systemd unit but refuses Bluetooth startup if the old service is running or its state cannot be established.
+
+For Windows WSL setup, see [WSL installation](docs/wsl.md).
+
+### Web dashboard
+
+Create a private access token before starting the gateway:
+
+```bash
+sudo bash -c 'umask 077; test -s /tmp/d75gateway-web.token || python3 -c "import secrets; print(secrets.token_urlsafe(32))" > /tmp/d75gateway-web.token; chmod 600 /tmp/d75gateway-web.token'
+```
+
+Append these arguments to the previous gateway command:
+
+```bash
+--web --web-bind 127.0.0.1 --web-port 8765 \
+--web-language en_US \
+--web-token-file /tmp/d75gateway-web.token \
+--web-settings-file /tmp/d75gateway-web.json
+```
+
+For a remote Linux host, create an SSH tunnel with `ssh -L 8765:127.0.0.1:8765 user@HOST` and open `http://127.0.0.1:8765`. Retrieve the token with `sudo cat /tmp/d75gateway-web.token`. WSL normally provides localhost forwarding to the Windows browser. You can explicitly bind to `0.0.0.0` for trusted LAN access, but the server uses unencrypted HTTP. Do not expose its port to the public internet. There is no remote PTT feature.
+
+The dashboard can switch between English and Simplified Chinese independently of voice language. It also shows the host catalog by reflector prefix and the refresh source, status, and last successful refresh. Change the refresh interval for the current process or trigger a manual refresh when enabled.
+
+`/tmp` is suitable only for testing; files may be lost after reboot. For lasting deployments, put your data directory, state, token and settings in private, writable persistent paths. On read-only Pi-Star installations, do not remount the system from the gateway.
+
+## Voice banks
+
+The default gateway voice uses existing English AMBE assets. A missing or invalid optional Mandarin bank falls back to English. The v0.8 voice generation tool supports trimming outer silence and pre-generating favorite reflector identifiers. Existing voice banks remain compatible; there is no need to regenerate v0.8 banks when upgrading to RC2. See [voice bank generation](docs/voice.md).
+
+## Managed host lists
+
+The private internal directory defaults to background refresh every 24 hours. The updater tries Pi-Star and the publicly documented PA7LIM/BlueDV host-list endpoint in order, using the next source if a request fails or a response is invalid. Source availability is not guaranteed. Configure your own authorized HTTPS sources with repeatable `--hosts-source` arguments. Validated local data stays available if a refresh fails. For manual maintenance with the gateway stopped:
+
+```bash
+python3 -m d75gateway.host_update --missing-only
+python3 -m d75gateway.host_update
+```
+
+Use `--hosts-update-hours 0` for manual-only updates (and initial bootstrap when necessary) or `--hosts-offline` to prevent all startup, automatic and web-initiated downloads. Explicit external host directories are not refreshed by default. See [refresh policy and local overrides](docs/hosts.md).
+
+## Development and release
+
+- [Architecture and module boundaries](docs/architecture.md)
+- [Testing and release procedure](docs/testing.md)
+- [Contributing](CONTRIBUTING.md)
+- [Repository instructions](AGENTS.md)
+- [Protocol references and licensing](NOTICE.md)
+- [Changelog](CHANGELOG.md)
+
+All repository documentation, release notes and developer instructions are maintained in English for the global amateur radio community. This does not restrict localized user interfaces or voice prompts.
+
+The repository excludes private radio captures, operator-specific callsign and MAC configuration, access tokens, D75Link binaries, real AMBE banks, host snapshots and optional TTS/codec binaries. A project-wide license has not yet been selected. Public visibility alone does not grant an open-source license; review source provenance and third-party rights before public redistribution or adding a license. See [NOTICE.md](NOTICE.md).

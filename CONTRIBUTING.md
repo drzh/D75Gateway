@@ -1,0 +1,10 @@
+# Contributing
+
+1. Create a focused branch (`git switch -c feature/name`).
+2. Change the smallest relevant module; avoid mixing protocol changes with UI or formatting changes.
+3. Add a regression test to the relevant `d75gateway/selftests/` group; run `python3 -m tests.run_offline`.
+4. Test with the actual TH-D75/Pi-Star for changes affecting timing, transport, or audio.
+5. Update `CHANGELOG.md` and relevant docs in English. Preserve localized interface and voice strings. Keep existing CLI and JSON schema compatibility unless a migration is documented.
+6. Review `git diff` for credentials, call signs, Bluetooth identifiers, packet captures, and audio resources before committing.
+
+Do not commit real radio captures, private configuration, access tokens, D75Link binaries, or third-party AMBE banks. Obtain appropriate permissions before adding or distributing external code and audio. Public release licensing is not yet selected.

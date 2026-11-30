@@ -1,0 +1,94 @@
+# Architecture
+
+## Source layout
+
+```text
+D75Gateway/
+├── d75gateway/
+│   ├── __main__.py           # python -m d75gateway
+│   ├── cli.py                # argument parsing, startup, self-tests
+│   ├── runner.py             # Bluetooth socket, event loop, recovery
+│   ├── mmdvm.py              # frame parser, wire format, CRC, timing
+│   ├── audio.py              # AMBE banks, assembly, announcements
+│   ├── resource_setup.py     # local asset import and validation
+│   ├── resources/           # private local assets (not tracked)
+│   ├── hosts.py              # host parsing and XLX transport selection
+│   ├── host_update.py        # HTTPS sources, validation, background refresh
+│   ├── state.py              # persistent link intent, atomic writes
+│   ├── resolver.py           # bounded background DNS resolution
+│   ├── protocols/
+│   │   ├── dplus.py          # REF handshake, keepalives, DSVT packets
+│   │   ├── legacy.py         # DExtra/DCS packets and XLX wire identity
+│   │   ├── multi.py          # single UDP session, multiple transports
+│   │   └── recovery.py       # DNS and network recovery
+│   ├── sessions/
+│   │   ├── local.py          # Echo, URCALL, timed audio playback
+│   │   ├── reflector.py      # RefSession/MultiSession, voice bridging
+│   │   └── recovery.py       # link intent and automatic recovery
+│   ├── web/
+│   │   ├── control.py        # snapshots, logs, settings, command queue
+│   │   ├── session.py        # integration of web voice settings
+│   │   ├── server.py         # HTTP, token authentication, API
+│   │   └── assets/           # dashboard HTML, CSS and JavaScript
+│   ├── voice_builder.py      # offline preparation of Mandarin AMBE banks
+│   ├── voice_preview.py      # local radio preview of raw D-STAR frames
+│   └── selftests/            # five groups of 56 installed self-tests
+├── tests/run_offline.py      # offline CI entry point
+├── d75_web_gateway.py        # compatibility wrapper
+├── d75_build_chinese_voice.py # compatibility wrapper
+├── pyproject.toml
+├── .github/workflows/ci.yml
+└── docs/
+```
+
+## Dependencies and data flow
+
+```mermaid
+flowchart TD
+    CLI[CLI] --> Runner[runner.py]
+    Runner --> Radio[Bluetooth RFCOMM channel 2]
+    Runner --> RS[RecoverySession / WebSession]
+    RS --> S[MultiSession / RefSession / Session]
+    S --> M[MMDVM frames]
+    S --> A[AMBE announcements]
+    RS --> Store[LinkStateStore]
+    RS --> L[RecoveryLink / MultiLink / DPlusLink]
+    L --> DNS[AsyncIPv4Resolver]
+    L --> P[DPlus / DExtra / DCS UDP]
+    Runner --> HTTP[HTTP Server]
+    HTTP --> W[WebControl: queue and snapshots]
+    Runner --> W
+    Runner --> Catalog[HostCatalog]
+    Worker[HostUpdater] --> Catalog
+    Worker --> Sources[HTTPS host sources]
+    W --> Worker
+```
+
+- The runner owns the Bluetooth socket, event loop and current network session. HTTP request threads never send Bluetooth or UDP voice packets directly.
+- `Session` implements local Echo, PTT priority, a 50 ms header gap and 20 ms voice pacing. Network session subclasses reuse it. Protocol classes do not depend on the web layer.
+- `MultiLink` extends `DPlusLink` to retain the original v0.7 behavior. DExtra/DCS packet encoders live in `protocols/legacy.py`. A new transport abstraction would require its own regression pass rather than being an incidental refactor.
+- `RecoveryLink` handles asynchronous DNS. `RecoverySession` manages persistent intent. Keep `desired` distinct from `last_confirmed`.
+- `WebControl` uses a bounded command queue. The runner consumes link and playback commands when idle. `WebSession` reads independent voice settings. The server loads and inlines HTML/CSS/JS, preserving existing URLs, CSP and HTTP behavior. Restart after modifying assets.
+- `HostUpdater` performs downloads, validation and writes in a background worker. The runner applies the new catalog snapshot without replacing the current network session. The dashboard reads status and may request a refresh or modify its in-process schedule. No HTTP or fsync is added to the radio stream loop.
+- `audio.py` reads the four-byte `AMBE` signature, nine-byte voice frames and ASCII `.indx` files. TTS and encoding tools are independent of the gateway runtime.
+
+## Where to make changes
+
+| Task | Files |
+|---|---|
+| Bluetooth recovery and event loop | `runner.py` |
+| Radio serial format or CRC | `mmdvm.py` |
+| Echo and playback pacing | `sessions/local.py` |
+| REF handshake, keepalive and packets | `protocols/dplus.py` |
+| XRF/DCS packets and XLX identity | `protocols/legacy.py`, `protocols/multi.py` |
+| Voice bridging and module isolation | `sessions/reflector.py` |
+| Target resolution and host updates | `hosts.py`, `host_update.py` |
+| DNS and connection recovery | `resolver.py`, `protocols/recovery.py`, `sessions/recovery.py` |
+| Persistent link intent | `state.py` |
+| Voice content, languages and generation | `audio.py`, `voice_builder.py` |
+| Dashboard layout and localization | `web/assets/` |
+| Dashboard API and authentication | `web/server.py`, `web/control.py` |
+| Web voice settings integration | `web/session.py` |
+| CLI arguments | `cli.py` |
+
+The original self-tests are in `selftests/`, so `--self-test` remains available on deployed systems. CI does not need a real radio, speech bank or public reflector.

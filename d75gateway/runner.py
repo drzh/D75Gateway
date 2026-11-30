@@ -1,0 +1,226 @@
+"""Bluetooth ownership, signal handling and event loops."""
+
+import logging
+import select
+import signal
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+from d75gateway.audio import web_banks
+from d75gateway.hosts import load_multi_hosts
+from d75gateway.host_update import HostCatalog, HostUpdater, refresh_hosts
+from d75gateway.resource_setup import HOST_FILES, import_available_hosts
+from d75gateway.resolver import AsyncIPv4Resolver
+from d75gateway.sessions.local import Session
+from d75gateway.sessions.recovery import RecoverySession
+from d75gateway.state import LinkStateStore
+from d75gateway.web.control import WebControl, WebLogHandler
+from d75gateway.web.server import load_web_token, serve_web
+from d75gateway.web.session import WebSession
+
+
+def ensure_stopped():
+    # An uninstalled D75Link service is legitimate; ambiguous failures are not.
+    result = subprocess.run(['systemctl', 'show', '--property=LoadState',
+                             '--property=ActiveState', 'd75link.service'],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            universal_newlines=True, timeout=5)
+    state = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
+    load, active = state.get('LoadState'), state.get('ActiveState')
+    if load == 'not-found' and active == 'inactive' and result.returncode in (0, 1, 4):
+        return
+    if result.returncode == 0 and load in ('loaded', 'masked') and active == 'inactive':
+        return
+    raise RuntimeError('D75Link is not confirmed inactive or absent; stop it before running')
+
+
+def run_radio(args, bank):
+    logger = logging.getLogger('d75-local')
+    if not hasattr(socket, 'AF_BLUETOOTH') or not hasattr(socket, 'BTPROTO_RFCOMM'):
+        raise RuntimeError('Linux Python Bluetooth RFCOMM support is unavailable')
+    stopping = [False]
+    def stop(signum, stack):
+        stopping[0] = True
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    delay = 1
+    while not stopping[0]:
+        # Fail closed on each new connection. Never change the old service here.
+        ensure_stopped()
+        try:
+            with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM,
+                               socket.BTPROTO_RFCOMM) as sock:
+                sock.settimeout(10)
+                logger.info('Connecting to TH-D75 RFCOMM channel 2')
+                sock.connect((args.address, 2))
+                sock.settimeout(0.5)
+                delay = 1
+                session = Session(bank, args.callsign, sock.sendall, logger.info,
+                                  args.demo_links, not args.no_startup_announcement,
+                                  args.local_module, args.max_echo_seconds)
+                session.start(time.monotonic())
+                try:
+                    while not stopping[0]:
+                        readable, _, _ = select.select([sock], [], [],
+                            session.timeout(time.monotonic()))
+                        if readable:
+                            chunk = sock.recv(4096)
+                            if not chunk:
+                                raise ConnectionError('Radio disconnected')
+                            session.feed(chunk, time.monotonic())
+                        session.tick(time.monotonic())
+                finally:
+                    try:
+                        session.stop_audio()
+                    except OSError:
+                        pass
+        except OSError as exc:
+            if not stopping[0]:
+                logger.warning('Bluetooth unavailable: %s; retry in %ds', exc, delay)
+        if not stopping[0]:
+            until = time.monotonic() + delay
+            while not stopping[0] and time.monotonic() < until:
+                time.sleep(min(0.2, max(0, until - time.monotonic())))
+            delay = min(30, delay * 2)
+    logger.info('Stopped; no reflector traffic was sent')
+
+
+def prepare_hosts(args, logger):
+    """Prefer a usable local catalog; only bootstrap synchronously if necessary."""
+    directory = Path(args.hosts_dir)
+    if not args.external_hosts:
+        import_available_hosts(directory, log=logger.info)
+    missing = any(not (directory / name).is_file() for name in HOST_FILES)
+    try:
+        entries = load_multi_hosts(directory, args.xlx_protocol)
+    except ValueError:
+        entries = {}
+    target = args.reflector[:6] if args.reflector else None
+    if entries and (not target or target in entries):
+        if missing:
+            logger.warning('Partial local Hosts catalog: %s names; continuing with available addresses', len(entries))
+        return HostCatalog(entries), missing
+    if args.host_updates_enabled and missing:
+        logger.info('Bootstrapping missing Hosts before Bluetooth startup')
+        try:
+            refresh_hosts(directory, missing_only=True, sources=args.hosts_source)
+        except (OSError, ValueError) as exc:
+            logger.warning('Hosts bootstrap failed: %s', exc)
+            raise ValueError('No usable catalog for requested startup target; import local Hosts '
+                             'with resource_setup --hosts-from DIR, or start without --reflector. '
+                             'Download error: {}'.format(exc)) from exc
+        entries = load_multi_hosts(directory, args.xlx_protocol)
+    if not entries:
+        raise ValueError('No usable Hosts; import local files with resource_setup --hosts-from DIR')
+    if target and target not in entries:
+        raise ValueError('CLI reflector missing in host files: ' + args.reflector)
+    return HostCatalog(entries), False
+
+
+def run_ref(args, bank):
+    logger = logging.getLogger('d75-gateway')
+    hosts, incomplete = prepare_hosts(args, logger)
+    if not hasattr(socket, 'AF_BLUETOOTH') or not hasattr(socket, 'BTPROTO_RFCOMM'):
+        raise RuntimeError('Linux Python Bluetooth RFCOMM support is unavailable')
+    # Abstract Unix socket lock: no writable root required, auto-released on exit.
+    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as guard:
+        try:
+            guard.bind('\0d75gateway-' + args.address.upper().replace(':', ''))
+        except OSError as exc:
+            raise RuntimeError('Cannot acquire gateway lock for this radio: {}'.format(exc))
+        _run_recovery(args, bank, hosts, logger, incomplete)
+
+
+def _run_recovery(args, bank, hosts, logger, incomplete=False):
+    stopping = [False]
+    def stop(signum, stack):
+        stopping[0] = True
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    store = LinkStateStore(args.state_file, args.callsign, args.local_module,
+                           args.reflector, hosts, logger.info, args.force_reflector)
+    resolver = AsyncIPv4Resolver()
+    updater = (HostUpdater(args.hosts_dir, args.xlx_protocol, args.hosts_update_hours, logger.info,
+                           sources=args.hosts_source, initial_refresh=incomplete)
+               if args.host_updates_enabled else None)
+    def update_catalog(now, session=None):
+        if updater:
+            # Keep a removed active/desired target for this process, without reconnecting
+            # or changing any in-flight stream. New requests use the new catalog.
+            keep = [store.desired[:6] if store.desired else None]
+            if session and session.link.target:
+                keep.append(session.link.target[:6])
+            updater.tick(hosts, now, keep)
+    web = server = web_thread = handler = None
+    if args.web:
+        banks = web_banks(args.audio_dir, args.voice_dir, bank, args.language, logger.info)
+        web = WebControl(hosts, banks, args.language, args.web_settings_file, args.callsign, logger.info, args.web_language, updater=updater)
+        server, web_thread = serve_web(web, args.web_bind, args.web_port, load_web_token(args.web_token_file))
+        handler = WebLogHandler(web); logger.addHandler(handler)
+        logger.info('Web dashboard listening on http://%s:%s (trusted LAN only)', args.web_bind, args.web_port)
+        web.publish(store, None, time.monotonic(), True)
+    delay = 1
+    try:
+        while not stopping[0]:
+            ensure_stopped()
+            connected_at = None
+            store.flush(time.monotonic())
+            update_catalog(time.monotonic())
+            try:
+                with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM) as radio:
+                    radio.settimeout(10)
+                    logger.info('Connecting TH-D75 RFCOMM channel 2')
+                    radio.connect((args.address, 2))
+                    connected_at = time.monotonic()
+                    radio.settimeout(.5)
+                    session_args = (bank, args.callsign, radio.sendall, logger.info, hosts,
+                                    store, resolver, args.enable_tx, not args.no_startup_announcement,
+                                    args.local_module, args.max_echo_seconds)
+                    s = WebSession(web, *session_args) if web else RecoverySession(*session_args)
+                    try:
+                        s.start(time.monotonic())
+                        if web: web.publish(store, s, time.monotonic(), True)
+                        while not stopping[0]:
+                            udp = s.link.sock
+                            sockets = [radio] + ([udp] if udp is not None else [])
+                            ready, _, _ = select.select(sockets, [], [], s.timeout(time.monotonic()))
+                            if radio in ready:
+                                chunk = radio.recv(4096)
+                                if not chunk:
+                                    raise ConnectionError('Bluetooth disconnected')
+                                s.feed(chunk, time.monotonic())
+                            if udp is not None and udp in ready and s.link.sock is udp:
+                                s.link.receive(time.monotonic())
+                            update_catalog(time.monotonic(), s)
+                            if web: web.process(store, s, time.monotonic())
+                            s.flush_when_idle(time.monotonic())
+                            s.tick(time.monotonic())
+                            if web: web.publish(store, s, time.monotonic())
+                    finally:
+                        try:
+                            s.shutdown(time.monotonic())
+                        except OSError:
+                            s.link.close()
+                        store.flush(time.monotonic())
+                        if web: web.publish(store, None, time.monotonic(), True)
+            except OSError as exc:
+                if not stopping[0]:
+                    if connected_at is not None and time.monotonic() - connected_at >= 15:
+                        delay = 1
+                    logger.warning('Bluetooth/session unavailable: %s; retry in %ds', exc, delay)
+            until = time.monotonic() + delay
+            while not stopping[0] and time.monotonic() < until:
+                update_catalog(time.monotonic())
+                if web:
+                    now = time.monotonic(); web.process(store, None, now)
+                    store.flush(now); web.publish(store, None, now)
+                time.sleep(min(.2, max(0, until - time.monotonic())))
+            delay = min(30, delay * 2)
+    finally:
+        store.flush(time.monotonic(), force=True)
+        if server:
+            server.shutdown(); server.server_close(); web_thread.join(timeout=2)
+            logger.removeHandler(handler)
+    logger.info('Gateway stopped')

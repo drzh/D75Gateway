@@ -1,0 +1,50 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+# Local configuration, credentials, runtime data
+.env
+*.token
+*.token.*
+*.secret
+*.pem
+*.key
+*state.json
+*web.json
+config.local.*
+*.log
+*.db
+*.sqlite*
+# Do not publish device captures, audio banks or generated voice data
+*.btsnoop
+*.pcap
+*.pcapng
+*.ambe
+*.indx
+*.dstar
+*.raw
+*.wav
+*.mp3
+*.tar.gz
+*.zip
+*.bundle
+d75-voices*/
+d75-voice-work*/
+chinese_*_work*/
+
+# Private imported runtime data; never commit.
+/d75gateway/resources/hosts/
+/d75gateway/resources/audio/
+
+# Local development archives and OS/editor artifacts
+*.patch
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

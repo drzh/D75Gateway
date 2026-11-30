@@ -1,0 +1,37 @@
+"""Web-configurable local announcements on the gateway session."""
+
+from d75gateway.audio import web_announcement
+from d75gateway.sessions.recovery import RecoverySession
+
+
+class WebSession(RecoverySession):
+    def __init__(self, web, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.web = web
+
+    def say(self, event, reflector, now):
+        language, bank, mode = self.web.voice()
+        if mode == 'off':
+            self.log('Local status announcement muted')
+            return
+        packets, tokens = web_announcement(bank, language, event, reflector, mode,
+                                           self.callsign, self.local_module)
+        self.log('Local announcement [{}]: {}'.format(language,' '.join(tokens)))
+        self.queue(packets, now)
+        self.status_frames = packets
+
+    def preview(self, language, mode, now):
+        """Audition selected language without changing link or saved settings.
+
+        Speak the actual status, not a simulated successful link.
+        """
+        if language not in self.web.banks:
+            language = 'en_US' if 'en_US' in self.web.banks else 'en_GB'
+        bank = self.web.banks[language]
+        target = self.link.target if self.link.linked else None
+        event = 'linked' if target else 'notlinked'
+        packets, tokens = web_announcement(bank, language, event, target, mode,
+                                           self.callsign, self.local_module)
+        self.log('Local preview [{}]: {}'.format(language, ' '.join(tokens)))
+        self.queue(packets, now)
+        self.status_frames = packets
