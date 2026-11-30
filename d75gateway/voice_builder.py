@@ -102,7 +102,17 @@ def generate(args, work, words=None):
         encoded=work/(token+'.dstar')
         if encoded.exists():
             read_frame_file(encoded); continue
-        print('Generating {}: {}'.format(token,text),flush=True)
+
+        message = 'Generating {}: {}'.format(token, text)
+
+        try:
+            print(message, flush=True)
+        except UnicodeEncodeError:
+            print(
+                message.encode('ascii', errors='backslashreplace').decode('ascii'),
+                flush=True
+            )
+
         mp3=work/(token+'.mp3'); pcm=work/(token+'.raw'); tmp=work/(token+'.tmp.dstar')
         run([args.tts,'--voice',args.voice,'--rate='+args.rate,'--text',text,'--write-media',mp3])
         run([args.ffmpeg,'-nostdin','-hide_banner','-loglevel','error','-y','-i',mp3,
