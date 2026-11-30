@@ -14,6 +14,7 @@ import time
 from d75gateway import __version__
 from d75gateway.audio import VOICE_LANGS
 from d75gateway.hosts import ALL_RE
+from d75gateway.platform_io import sync_parent
 
 
 UI_LANGS = ('zh_CN', 'en_US')
@@ -28,9 +29,7 @@ def web_atomic_json(path, data):
             json.dump(data, out, ensure_ascii=False, indent=2)
             out.write('\n'); out.flush(); os.fsync(out.fileno())
         os.replace(temp, str(path)); temp = None
-        fd = os.open(str(path.parent), os.O_RDONLY | os.O_DIRECTORY)
-        try: os.fsync(fd)
-        finally: os.close(fd)
+        sync_parent(path)
     finally:
         if temp:
             try: os.unlink(temp)
@@ -38,9 +37,10 @@ def web_atomic_json(path, data):
 
 
 class WebControl:
-    def __init__(self, hosts, banks, language, path, callsign, log, ui_language='zh_CN', updater=None):
+    def __init__(self, hosts, banks, language, path, callsign, log, ui_language='zh_CN', updater=None, history=None, history_error=None):
         self.hosts, self.banks, self.log = hosts, banks, log
         self.updater = updater
+        self.history, self.history_error = history, history_error
         self.path = Path(path) if path else None
         self.callsign = callsign
         self.settings_lock = threading.Lock()
@@ -105,8 +105,11 @@ class WebControl:
     def voice(self):
         cfg = self.settings
         lang = cfg['voice_language']
+        if not self.banks:
+            return None, None, 'off'
         if lang not in self.banks:
-            lang = 'en_US' if 'en_US' in self.banks else 'en_GB'
+            lang = next((name for name in ('en_US', 'en_GB') if name in self.banks),
+                        next(iter(self.banks)))
         return lang, self.banks[lang], cfg['voice_mode']
 
     def record(self, msg):
@@ -141,6 +144,7 @@ class WebControl:
         return dict(data, callsign=self.callsign, settings=self.settings, settings_saved=self.saved,
                     effective_voice=self.voice()[0], available_voices=sorted(self.banks),
                     pending=self.commands.qsize(), version=__version__,
+                    history=self.history.status() if self.history else dict(enabled=False, available=False, error=self.history_error),
                     host_update=self.updater.status() if self.updater else dict(enabled=False),
                     host_count=len(names),
                     host_counts={prefix: sum(n.startswith(prefix) for n in names)
@@ -154,6 +158,8 @@ class WebControl:
             if set(data) != {'action','target'} or not isinstance(target,str) or not ALL_RE.fullmatch(target) or target[:6] not in self.hosts:
                 raise ValueError('unknown or invalid reflector target')
         elif action == 'preview':
+            if not self.banks:
+                raise ValueError('No voice bank installed; import an authorized AMBE voice pack first')
             if (set(data) != {'action','voice_language','voice_mode'} or
                 data['voice_language'] not in VOICE_LANGS or data['voice_mode'] not in ('full','short')):
                 raise ValueError('invalid preview language or mode; choose full or short')

@@ -11,6 +11,7 @@ from unittest.mock import patch
 from d75gateway.hosts import load_multi_hosts
 from d75gateway.resource_setup import import_resources, check_resources, DEFAULT_DATA_DIR
 from d75gateway.runner import ensure_stopped
+from d75gateway.platform_io import IS_WINDOWS
 from tests.run_offline import write_synthetic_bank
 
 
@@ -90,16 +91,16 @@ class ResourcesTests(unittest.TestCase):
         with patch.object(sys,'argv',argv+['--hosts-dir','explicit']), patch.object(cli,'run_ref') as run:
             cli.main()
         self.assertEqual(run.call_args[0][0].hosts_dir,'explicit')
-        self.assertEqual(DEFAULT_DATA_DIR.name,'resources')
+        self.assertEqual(DEFAULT_DATA_DIR.name, 'D75Gateway' if IS_WINDOWS else 'resources')
 
     def test_old_service_absent_or_inactive(self):
         for code, load in [(0,'loaded'),(0,'masked'),(0,'not-found'),(1,'not-found'),(4,'not-found')]:
-            with patch('d75gateway.runner.subprocess.run', return_value=subprocess.CompletedProcess([],code,'LoadState={}\nActiveState=inactive\n'.format(load),'')):
+            with patch('d75gateway.runner.IS_WINDOWS', False), patch('d75gateway.runner.subprocess.run', return_value=subprocess.CompletedProcess([],code,'LoadState={}\nActiveState=inactive\n'.format(load),'')):
                 ensure_stopped()
 
     def test_old_service_active_or_uncertain_rejected(self):
         for code, out in [(0,'LoadState=loaded\nActiveState=active\n'),(0,'LoadState=loaded\nActiveState=activating\n'),(0,'LoadState=not-found\nActiveState=active\n'),(1,''),(1,'LoadState=loaded\nActiveState=inactive\n')]:
-            with patch('d75gateway.runner.subprocess.run', return_value=subprocess.CompletedProcess([],code,out,'')):
+            with patch('d75gateway.runner.IS_WINDOWS', False), patch('d75gateway.runner.subprocess.run', return_value=subprocess.CompletedProcess([],code,out,'')):
                 with self.assertRaises(RuntimeError):
                     ensure_stopped()
 

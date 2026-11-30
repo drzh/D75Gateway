@@ -12,6 +12,7 @@ from pathlib import Path
 from d75gateway.mmdvm import (EOT, FrameParser, HEADER_GAP, NULL_SLOW,
                              SILENCE, SYNC, VOICE_INTERVAL, frame, make_header, validate)
 from d75gateway.runner import ensure_stopped
+from d75gateway.platform_io import radio_lock, require_rfcomm
 from d75gateway.voice_builder import read_frame_file
 
 
@@ -72,14 +73,8 @@ def play_stream(sock, packets, settle=.35):
 
 
 def play_radio(address, packets):
-    if not hasattr(socket, 'AF_BLUETOOTH') or not hasattr(socket, 'BTPROTO_RFCOMM'):
-        raise RuntimeError('Linux Python Bluetooth RFCOMM support is unavailable')
-    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as guard:
-        # Same exclusive radio lock as the main network runner.
-        try:
-            guard.bind('\0d75gateway-' + address.upper().replace(':', ''))
-        except OSError as exc:
-            raise RuntimeError('Radio is locked by another gateway; stop it first') from exc
+    require_rfcomm()
+    with radio_lock(address):
         ensure_stopped()
         with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM) as radio:
             radio.settimeout(12)

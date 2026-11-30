@@ -11,6 +11,7 @@ from d75gateway.mmdvm import EOT, SILENCE, SYNC, frame, make_header, validate
 from d75gateway.resolver import AsyncIPv4Resolver
 from d75gateway.selftests.common import test_header
 from d75gateway.state import LinkStateStore
+from d75gateway.platform_io import IS_WINDOWS
 from d75gateway.web.control import WebControl
 from d75gateway.web.server import load_web_token, serve_web
 from d75gateway.web.session import WebSession
@@ -32,10 +33,11 @@ def web_self_test(bank, callsign, local_module, audio_dir, language):
         token=secrets.token_urlsafe(32)
         tokenpath=base/'token'; tokenpath.write_text(token); tokenpath.chmod(0o600)
         assert load_web_token(tokenpath)==token
-        tokenpath.chmod(0o644)
-        try: load_web_token(tokenpath); raise AssertionError('public token accepted')
-        except ValueError: pass
-        tokenpath.chmod(0o600)
+        if not IS_WINDOWS:
+            tokenpath.chmod(0o644)
+            try: load_web_token(tokenpath); raise AssertionError('public token accepted')
+            except ValueError: pass
+            tokenpath.chmod(0o600)
         server,worker=serve_web(web,'127.0.0.1',0,token)
         addr='http://127.0.0.1:'+str(server.server_address[1])
         def req(path,body=None,auth=True,origin=None):
@@ -64,7 +66,8 @@ def web_self_test(bank, callsign, local_module, audio_dir, language):
             fav=[dict(target='XLX002A',note='安徽反射器 <script>')]
             code,r=req('/api/settings',{'ui_language':'en_US','voice_language':'zh_CN','favorites':fav})
             assert code==200 and r['saved'] and r['effective_voice']==fallback_lang
-            assert settings.stat().st_mode & 0o077==0
+            if not IS_WINDOWS:
+                assert settings.stat().st_mode & 0o077==0
             restored=WebControl(hosts,banks,'en_US',settings,callsign,logs.append)
             assert restored.settings['favorites']==fav and restored.settings['ui_language']=='en_US'
             assert req('/api/settings',{'favorites':fav+fav})[0]==400

@@ -3,6 +3,7 @@
 from collections import deque
 import re
 import secrets
+import time
 
 from d75gateway.hosts import REF_RE
 from d75gateway.mmdvm import EOT, FrameParser, HEADER_GAP, NULL_SLOW, SILENCE, SYNC, VOICE_INTERVAL, crc16, frame
@@ -28,13 +29,16 @@ class RefSession(Session):
         self.rx_buf = deque()
         self.rx_due = self.rx_last = 0.0
         self.rx_ended = False
+        self.rx_end_reason = 'end'
+        self.history = None  # Optional in-memory observer, installed by the runner.
         self.last_report = None
         self.status_pending = None
         self.status_frames = None
 
     def say(self, event, reflector, now):
         super().say(event, reflector, now)
-        self.status_frames = self.queued[0]
+        if self.bank is not None:
+            self.status_frames = self.queued[0]
 
     def invalidate_status(self):
         # Cancel outdated link announcements without deleting local Echo.
@@ -58,8 +62,10 @@ class RefSession(Session):
             self.invalidate_status()
             self.status_pending = None
         if state not in ('rw', 'ro'):
+            if self.history:
+                self.history.end('TX', now, 'link_lost')
             self.tx_id = None
-            self.end_network_rx()
+            self.end_network_rx(now, 'link_lost')
         if state in ('rw', 'ro'):
             self.last_report = 'linked'
             self.status_pending = ('linked', target) if self.startup else None
@@ -76,14 +82,18 @@ class RefSession(Session):
                 self.status_pending = ('notlinked', None)
                 self.last_report = 'notlinked'
 
-    def end_network_rx(self):
+    def end_network_rx(self, now=None, reason='interrupted'):
+        if self.history:
+            self.history.end('RX', time.monotonic() if now is None else now, reason)
         if self.rx_id is not None and self.rx_header is None:
             self.send(EOT)
         self.rx_id, self.rx_header, self.rx_next_seq = None, None, None
         self.rx_buf.clear()
         self.rx_ended = False
 
-    def end_tx(self, now):
+    def end_tx(self, now, reason='end'):
+        if self.history:
+            self.history.end('TX', now, reason)
         stream = self.tx_id
         self.tx_id = None
         if stream is not None and self.link.state == 'rw':
@@ -112,6 +122,9 @@ class RefSession(Session):
             if not self.link.send(hdr, now):
                 break
         if self.tx_id is not None:
+            if self.history:
+                self.history.begin('TX', self.callsign, self.link.target,
+                                   getattr(self.link, 'protocol', 'dplus'), now)
             self.log('Network TX start: ' + self.link.target)
 
     def feed(self, chunk, now):
@@ -119,8 +132,8 @@ class RefSession(Session):
             cmd = packet[2]
             if cmd == 0x10:
                 was_busy = self.rx_id is not None
-                self.end_network_rx()
-                self.end_tx(now)
+                self.end_network_rx(now, 'interrupted')
+                self.end_tx(now, 'interrupted')
                 super().feed(packet, now)
                 if self.urcall == 'CQCQCQ  ':
                     if was_busy:
@@ -129,11 +142,11 @@ class RefSession(Session):
                         self.begin_tx(packet, now)
             elif cmd == 0x11:
                 if not self.receiving:
-                    self.end_network_rx()
+                    self.end_network_rx(now, 'interrupted')
                 super().feed(packet, now)
                 if self.tx_id is not None and len(packet) == 15:
                     if now - self.tx_started >= 180:
-                        self.end_tx(now)
+                        self.end_tx(now, 'time_limit')
                     else:
                         sid, seq = self.tx_id, self.tx_seq
                         if seq == 0 and now > self.tx_started + 0.3:
@@ -141,11 +154,13 @@ class RefSession(Session):
                                 continue
                         if self.link.send(tx_voice(sid, seq, packet[3:]), now):
                             self.tx_seq, self.tx_last = (seq + 1) % 21, now
+                            if self.history:
+                                self.history.voice('TX')
             else:
                 if cmd in (0x12, 0x13):
-                    self.end_tx(now)
+                    self.end_tx(now, 'end' if cmd == 0x13 else 'radio_lost')
                 if cmd == 0x7f:
-                    self.end_network_rx()
+                    self.end_network_rx(now, 'radio_error')
                 super().feed(packet, now)
 
     def handle_command(self, urcall, recorded, now):
@@ -190,8 +205,13 @@ class RefSession(Session):
             self.rx_id, self.rx_last, self.rx_due = sid, now, now + .06
             self.rx_header = frame(0x10, value + crc16(value))
             self.rx_next_seq, self.rx_ended = None, False
+            self.rx_end_reason = 'end'
             self.rx_buf.clear()
-            self.log('Network RX start: {} via {}'.format(value[27:35].decode().strip(), self.link.target))
+            source = value[27:35].decode('ascii', errors='replace').strip()
+            if self.history:
+                self.history.begin('RX', source, self.link.target,
+                                   getattr(self.link, 'protocol', 'dplus'), now)
+            self.log('Network RX start: {} via {}'.format(source, self.link.target))
         elif sid == self.rx_id and not self.rx_ended:
             self.rx_last = now
             if kind == 'end':
@@ -207,17 +227,20 @@ class RefSession(Session):
                         self.rx_buf.append(frame(0x11, SILENCE + (SYNC if n == 0 else NULL_SLOW)))
                 self.rx_next_seq = (seq + 1) % 21
                 self.rx_buf.append(frame(0x11, payload))
+                if self.history:
+                    self.history.voice('RX')
                 if len(self.rx_buf) > 30:
                     self.log('Network RX buffer overrun; abort stream')
-                    self.end_network_rx()
+                    self.end_network_rx(now, 'overrun')
 
     def tick(self, now):
         self.link.tick(now, allow_connect=not self.receiving and self.rx_id is None and self.playing is None)
         if self.tx_id is not None and (now - self.tx_last > 2.0 or now - self.tx_started > 180):
-            self.end_tx(now)
+            self.end_tx(now, 'time_limit' if now - self.tx_started > 180 else 'timeout')
         if self.rx_id is not None:
-            if now - self.rx_last > 1.0:
+            if now - self.rx_last > 1.0 and not self.rx_ended:
                 self.rx_ended = True
+                self.rx_end_reason = 'timeout'
             if now >= self.rx_due:
                 if self.rx_header is not None:
                     if self.rx_buf:
@@ -225,14 +248,14 @@ class RefSession(Session):
                         self.rx_header = None
                         self.rx_due = now + HEADER_GAP
                     elif self.rx_ended:
-                        self.end_network_rx()
+                        self.end_network_rx(now, self.rx_end_reason)
                     else:
                         self.rx_due = now + .01
                 elif self.rx_buf:
                     self.send(self.rx_buf.popleft())
                     self.rx_due = now + VOICE_INTERVAL
                 elif self.rx_ended:
-                    self.end_network_rx()
+                    self.end_network_rx(now, self.rx_end_reason)
                     self.log('Network RX end')
                 else:
                     self.rx_due = now + .01
@@ -250,9 +273,9 @@ class RefSession(Session):
         return min(.02, super().timeout(now))
 
     def shutdown(self, now):
-        self.end_tx(now)
+        self.end_tx(now, 'disconnected')
         self.link.close()
-        self.end_network_rx()
+        self.end_network_rx(now, 'disconnected')
         self.stop_audio()
 
 

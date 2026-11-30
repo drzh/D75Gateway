@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.1 — Bundled defaults and persistent QSO history
+
+- Bundle four maintainer-supplied voice pairs and three initial host tables with upstream baselines. Seed only missing assets into writable runtime directories; never replace existing local overrides or voice pairs. Exclude runtime locks, refresh status and backups. Include the defaults in wheels and the Windows one-file build.
+- Record completed accepted network RX/TX streams and reflector link events in a local SQLite database with a bounded background writer, rolling retention, failure isolation and an explicit privacy opt-out. No speech or slow-data payloads are stored.
+- Add authenticated read-only history, persistent Last Heard, filtered search, rolling statistics, bounded CSV/JSON exports and bilingual dashboard controls. Distinguish normal endings, timeouts, interrupted streams and link loss.
+- Preserve existing D-STAR pacing, local-only Echo/announcements, TX opt-in, host refresh and Windows preview. No extra runtime dependencies; the online callsign directory lookup is deferred.
+- The supplied defaults are included at the maintainer's request; confirm third-party redistribution rights before public distribution. Windows frozen build and physical radio tests remain pending.
+
+## 0.8.0rc3 — Native Windows preview
+
+- Use native CPython Winsock RFCOMM on Windows, a named radio mutex, cross-platform host refresh locks, separate-provider readiness and platform-specific file persistence. Preserve Linux behavior and all network protocol implementations.
+- Add a first-run Windows console launcher with persistent per-user settings, explicit TX opt-in, local dashboard token, Bluetooth diagnostics and maintenance subcommands.
+- Allow explicitly requested speech-free startup if the default AMBE bank is missing. Never send synthetic speech or disable Echo; report actual voice availability in the dashboard.
+- Add a Windows x64 PyInstaller build recipe and manually triggered GitHub Actions workflow with native offline regression and frozen executable smoke tests. The executable is not included in this source archive.
+- Keep mutable data under LOCALAPPDATA on Windows, limit Windows HTTP binding to loopback, and keep private/third-party voice data out of the public build.
+- Native Windows CI, executable and hardware testing remain pending; this is not a stable Windows release.
+
 ## 0.8.0rc2 — Resilient host updates and English documentation
 
 - Use ordered, configurable HTTPS host-list sources, a D75Gateway user agent, validation and bounded retry scheduling. Report source URLs and HTTP errors rather than hiding failed downloads.

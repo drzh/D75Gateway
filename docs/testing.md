@@ -7,7 +7,7 @@ python3 -m tests.run_offline
 node --check d75gateway/web/assets/dashboard.js
 ```
 
-The runner creates temporary synthetic AMBE bytes, runs the 56 gateway tests for each English language, runs the voice builder self-test, and executes the standalone preview, resource, v0.8 and RC2 unit tests. Synthetic bytes are not real speech and must not be played on a radio. Tests use no public reflector or live TTS. HTTP failover tests use controlled responses, not a public host download service.
+The runner creates temporary synthetic AMBE bytes, runs the 56 gateway tests for each English language, runs the voice builder self-test, and executes the standalone preview, resource, v0.8, RC2, Windows and v0.8.1 history/default-resource tests. Synthetic bytes are not real speech and must not be played on a radio. Tests use no public reflector or live TTS. HTTP failover tests use controlled responses, not a public host download service.
 
 The installed self-test entry point can also validate actual English assets:
 
@@ -43,3 +43,11 @@ python3 -m d75gateway --callsign N0CALL --audio-dir /usr/local/etc/ircddbgateway
 Use a focused branch per feature. Run offline regression before committing. Add tests and document any compatibility impact of protocol, voice timing, state schema or HTTP API changes. Keep all repository documentation and release notes in English; localized interface and voice strings remain supported.
 
 GitHub Actions runs synthetic fixtures and a JavaScript syntax check. The local release checks are not a hosted CI run. Grammar compatibility with Python 3.7 does not establish actual runtime compatibility on Python 3.7 or ARM32. Public host download access, radio tests and regenerated speech quality must be verified independently of the offline test suite.
+
+## Native Windows preview
+
+`tests.windows_native` covers single-provider readiness, radio locking, safe launcher defaults and speech-free behavior. Run the `Native Windows executable` Actions workflow to run the complete tests on Windows, build the one-file executable and install and smoke-test both bundled English speech banks from the frozen app. A successful hosted build still does not establish physical Bluetooth connectivity or real voice timing. Follow [Windows hardware validation](windows.md).
+
+## v0.8.1 validation
+
+Validate the bundled defaults with `python -m d75gateway.resource_setup --install-defaults --data-dir /path/to/test-data` and `--check`. Use a new empty data directory and `--hosts-offline` on first physical startup to verify no download is required for a listed target. The offline history tests cover real session hooks with synthetic frames, persistence across reopen, filtered queries, retention, queue failure behavior, authenticated HTTP and exports. Test real network RX/TX, local Echo exclusion, disconnects, filtered statistics and export after reboot. Verify `--no-history` does not create a history database. Windows artifact build and physical tests are separate prerequisites.

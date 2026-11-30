@@ -1,6 +1,5 @@
 """Bounded HTTPS host refresh; preserve operator overrides and publish off the radio loop."""
 import argparse
-import fcntl
 from collections.abc import Mapping
 import ipaddress
 import json
@@ -14,6 +13,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.parse import urlsplit
 from urllib.error import HTTPError
 from d75gateway import __version__
+from d75gateway.platform_io import exclusive_file_lock
 
 from d75gateway.hosts import load_multi_hosts
 from d75gateway.resource_setup import HOST_FILES, DEFAULT_DATA_DIR
@@ -135,11 +135,13 @@ def refresh_hosts(directory, missing_only=False, fetch=None, sources=None):
     if missing_only and all((directory/name).is_file() for name in HOST_FILES):
         return {}
     directory.mkdir(parents=True, exist_ok=True)
-    with (directory / '.update.lock').open('a+b') as guard:
+    # Do not mistake an error raised by a download for lock contention.
+    from contextlib import ExitStack
+    with ExitStack() as stack:
         try:
-            fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise ValueError('Another Hosts update is in progress')
+            stack.enter_context(exclusive_file_lock(directory / '.update.lock'))
+        except BlockingIOError as exc:
+            raise ValueError('Another Hosts update is in progress') from exc
         return _refresh_locked(directory, missing_only, fetch, sources)
 
 
@@ -292,12 +294,15 @@ class HostUpdater:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--hosts-dir', type=Path, default=DEFAULT_DATA_DIR / 'hosts')
+    p.add_argument('--hosts-dir', type=Path, help='Override the default local hosts directory')
     p.add_argument('--missing-only', action='store_true')
     p.add_argument('--hosts-source', action='append', help='HTTPS base URL; repeat for fallback order (replaces defaults)')
     args = p.parse_args()
     try:
-        print(json.dumps(refresh_hosts(args.hosts_dir, args.missing_only, sources=args.hosts_source), indent=2))
+        if args.hosts_dir is None:
+            from d75gateway.resource_setup import seed_defaults
+            seed_defaults(DEFAULT_DATA_DIR, audio=False)
+        print(json.dumps(refresh_hosts(args.hosts_dir or DEFAULT_DATA_DIR / 'hosts', args.missing_only, sources=args.hosts_source), indent=2))
     except (OSError, ValueError) as exc:
         p.exit(1, 'ERROR: {}\n'.format(exc))
 

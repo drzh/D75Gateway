@@ -76,7 +76,8 @@ def check_bank(bank, chinese=False):
 
 
 def web_banks(audio_dir, voice_dir, default_bank, default_language, log):
-    banks = {default_language: check_bank(default_bank, default_language.startswith('zh_'))}
+    banks = ({default_language: check_bank(default_bank, default_language.startswith('zh_'))}
+             if default_bank is not None else {})
     for name in VOICE_LANGS:
         if name in banks:
             continue
@@ -90,7 +91,7 @@ def web_banks(audio_dir, voice_dir, default_bank, default_language, log):
                 continue
             except (ValueError, OSError) as exc:
                 log('Ignoring invalid optional voice bank {}: {}'.format(name, exc))
-    if 'en_US' not in banks and 'en_GB' not in banks:
+    if default_bank is not None and 'en_US' not in banks and 'en_GB' not in banks:
         raise ValueError('At least one English fallback voice bank is required')
     return banks
 

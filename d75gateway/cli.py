@@ -1,5 +1,5 @@
 """D75Gateway v0.8: resilient D-STAR gateway with optional bilingual web management.
-Python 3.7+ on Linux; no third-party dependencies. Supports local Echo,
+Python 3.7+ on Linux; experimental native Windows support; no runtime third-party dependencies. Supports local Echo,
 Info, unlink, reconnect and DPlus/DExtra/DCS RX/TX; XLX via DCS or DExtra.
 Network mode is opt-in with --network; network TX is separately opt-in.
 Optional persistent link intent and background DNS; never remounts filesystems
@@ -16,7 +16,8 @@ from d75gateway.hosts import ALL_RE
 from d75gateway.host_update import normalize_sources
 from d75gateway.mmdvm import make_header
 from d75gateway.runner import run_radio, run_ref
-from d75gateway.resource_setup import DEFAULT_DATA_DIR
+from d75gateway.resource_setup import DEFAULT_DATA_DIR, seed_defaults
+from d75gateway.platform_io import IS_WINDOWS
 from d75gateway.selftests.local import self_test
 from d75gateway.selftests.multi import multi_self_test
 from d75gateway.selftests.recovery import recovery_self_test
@@ -29,12 +30,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--callsign', required=True)
     parser.add_argument('--address', help='Bluetooth MAC address')
-    parser.add_argument('--data-dir', type=Path, default=DEFAULT_DATA_DIR, help='Private runtime assets directory (default: package resources/)')
+    parser.add_argument('--data-dir', type=Path, default=DEFAULT_DATA_DIR, help='Private runtime assets directory (default: package resources/ on Linux, LOCALAPPDATA/D75Gateway on Windows)')
     parser.add_argument('--audio-dir', help='Override English AMBE directory; default DATA_DIR/audio')
     parser.add_argument('--language', choices=('en_US', 'en_GB'), default='en_US')
     parser.add_argument('--local-module', default='C')
     parser.add_argument('--max-echo-seconds', type=int, default=30)
     parser.add_argument('--no-startup-announcement', action='store_true')
+    parser.add_argument('--allow-no-audio', action='store_true',
+                        help='Run without local speech if the selected voice pair is missing (Echo and DV still work)')
     parser.add_argument('--demo-links', action='store_true',
                         help='Simulate links locally (no network; announcements are fictional)')
     parser.add_argument('--network', action='store_true', help='Enable real multi-reflector network mode')
@@ -51,14 +54,18 @@ def main():
     parser.add_argument('--web', action='store_true', help='Enable authenticated bilingual web dashboard (network run only)')
     parser.add_argument('--web-bind', default='127.0.0.1', help='Web listening IPv4 address; default loopback')
     parser.add_argument('--web-port', type=int, default=8765)
-    parser.add_argument('--web-token-file', help='Private file containing an access token (chmod 600)')
+    parser.add_argument('--web-token-file', help='Private access token file (chmod 600 on Linux; user-profile ACL on Windows)')
     parser.add_argument('--web-settings-file', help='Optional separate JSON settings file')
     parser.add_argument('--web-language', choices=UI_LANGS, default='en_US')
+    parser.add_argument('--history-file', type=Path, help='SQLite history path (default DATA_DIR/history.sqlite3)')
+    parser.add_argument('--history-days', type=int, default=90, help='Retain history for N days; 0 keeps all records')
+    parser.add_argument('--no-history', action='store_true', help='Disable persistent QSO and link history')
     parser.add_argument('--voice-dir', help='Additional optional AMBE voice pack directory; default DATA_DIR/audio')
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--self-test', action='store_true')
     mode.add_argument('--run', action='store_true')
     args = parser.parse_args()
+    default_audio = args.audio_dir is None
     args.audio_dir = args.audio_dir or str(args.data_dir / 'audio')
     external_hosts = args.external_hosts = args.hosts_dir is not None
     try:
@@ -88,21 +95,37 @@ def main():
         parser.error('Cannot combine real network mode and simulated links')
     if args.web and not (args.run and args.network and args.web_token_file):
         parser.error('--web requires --run, --network and --web-token-file')
+    if args.web and IS_WINDOWS and args.web_bind != '127.0.0.1':
+        parser.error('Native Windows dashboard is loopback-only in this preview; use 127.0.0.1')
     if not 1 <= args.web_port <= 65535:
         parser.error('--web-port must be 1-65535')
-    paths = [str(Path(x).resolve()) for x in (args.state_file, args.web_settings_file, args.web_token_file) if x]
+    if not 0 <= args.history_days <= 3650:
+        parser.error('--history-days must be 0-3650')
+    if not args.history_file:
+        args.history_file = args.data_dir / 'history.sqlite3'
+    paths = [str(Path(x).resolve()) for x in (args.state_file, args.web_settings_file, args.web_token_file, args.history_file) if x]
     if len(paths) != len(set(paths)):
-        parser.error('State, web settings and token paths must be distinct')
+        parser.error('State, web settings, token and history paths must be distinct')
     if args.enable_tx and not args.network:
         parser.error('--enable-tx requires --network')
     logging.basicConfig(level=logging.INFO, format='%(asctime)s [%(levelname)s] %(message)s')
     try:
         make_header(args.callsign, args.local_module)
+        if default_audio or (args.run and args.network and not external_hosts):
+            for path in seed_defaults(args.data_dir, audio=default_audio,
+                                      hosts=args.run and args.network and not external_hosts):
+                logging.info('Installed bundled default: %s', path)
         if args.run:
             args.data_dir.mkdir(parents=True, exist_ok=True)
             if args.audio_dir == str(args.data_dir / 'audio'):
                 Path(args.audio_dir).mkdir(parents=True, exist_ok=True)
-        bank = VoiceBank(args.audio_dir, args.language)
+        try:
+            bank = VoiceBank(args.audio_dir, args.language)
+        except FileNotFoundError:
+            if not args.run or not args.allow_no_audio:
+                raise
+            bank = None
+            logging.warning('Selected voice bank is missing; no local speech unless another installed bank is available in the dashboard')
         if args.self_test:
             self_test(bank, args.callsign, args.local_module)
             ref_self_test(bank, args.callsign, args.local_module)

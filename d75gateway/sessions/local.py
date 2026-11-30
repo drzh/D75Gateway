@@ -33,6 +33,9 @@ class Session:
         self.queued = (packets, now)
 
     def say(self, event, reflector, now):
+        if self.bank is None:
+            self.log('Local voice unavailable; status: {} {}'.format(event, reflector or ''))
+            return
         packets, tokens = announcement(self.bank, event, reflector,
                                         self.callsign, self.local_module)
         validate(packets)

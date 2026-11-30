@@ -8,7 +8,11 @@ from urllib.parse import urlsplit
 import json
 import re
 import secrets
+import sqlite3
 import threading
+
+from d75gateway.platform_io import IS_WINDOWS
+from d75gateway.history import csv_export
 
 class LimitedHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
@@ -33,10 +37,13 @@ def serve_web(control, bind, port, token):
         def setup(self):
             self.request.settimeout(5); super().setup()
         def log_message(self, *args): pass
-        def reply(self, status, obj, html=False):
-            raw = obj.encode('utf-8') if html else json.dumps(obj,ensure_ascii=False).encode('utf-8')
+        def reply(self, status, obj, html=False, csv=False, attachment=None, truncated=False):
+            raw = obj.encode('utf-8') if html or csv else json.dumps(obj,ensure_ascii=False).encode('utf-8')
             self.send_response(status)
-            self.send_header('Content-Type','text/html; charset=utf-8' if html else 'application/json; charset=utf-8')
+            self.send_header('Content-Type','text/html; charset=utf-8' if html else 'text/csv; charset=utf-8' if csv else 'application/json; charset=utf-8')
+            if attachment:
+                self.send_header('Content-Disposition', 'attachment; filename="' + attachment + '"')
+                self.send_header('X-History-Truncated', 'true' if truncated else 'false')
             self.send_header('Cache-Control','no-store')
             self.send_header('X-Content-Type-Options','nosniff')
             self.send_header('X-Frame-Options','DENY')
@@ -58,14 +65,49 @@ def serve_web(control, bind, port, token):
         def do_GET(self):
             parsed = urlsplit(self.path)
             if parsed.path=='/': self.reply(200,WEB_HTML,True); return
-            if parsed.path not in ('/api/status','/api/hosts'):
+            if parsed.path not in ('/api/status','/api/hosts','/api/history','/api/history/last-heard',
+                                   '/api/history/stats','/api/history/links','/api/history/export'):
                 self.reply(404,dict(error='not found')); return
             if not self.authorized(): return
             if parsed.path=='/api/status': self.reply(200,control.status()); return
+            if parsed.path.startswith('/api/history'):
+                self.history_request(parsed); return
             q = parse_qs(parsed.query).get('q',[''])[0].upper()[:6]
             hosts = control.hosts.snapshot() if hasattr(control.hosts, 'snapshot') else control.hosts
             names = [dict(name=n,protocol=hosts[n][0]) for n in sorted(hosts) if q in n][:80]
             self.reply(200,dict(hosts=names))
+        def history_request(self, parsed):
+            history = getattr(control, 'history', None)
+            if history is None:
+                self.reply(503, dict(error='Persistent history is disabled or unavailable')); return
+            try:
+                if len(parsed.query) > 2048:
+                    raise ValueError('History query too long')
+                parsed_query = parse_qs(parsed.query, keep_blank_values=True)
+                if any(len(v) != 1 for v in parsed_query.values()):
+                    raise ValueError('Duplicate history filter')
+                query = {k: v[0] for k, v in parsed_query.items()}
+                if parsed.path == '/api/history/export':
+                    fmt = query.pop('format', 'csv')
+                    if fmt not in ('csv', 'json'):
+                        raise ValueError('Export format must be csv or json')
+                    data = history.page(query, export=True)
+                    if fmt == 'csv':
+                        self.reply(200, csv_export(data['rows']), csv=True,
+                                   attachment='d75gateway-history.csv', truncated=data['has_more'])
+                    else:
+                        self.reply(200, data, attachment='d75gateway-history.json',
+                                   truncated=data['has_more'])
+                elif parsed.path == '/api/history/stats':
+                    self.reply(200, history.stats(query))
+                elif parsed.path == '/api/history/last-heard':
+                    self.reply(200, history.last_heard(query))
+                else:
+                    self.reply(200, history.page(query, links=parsed.path.endswith('/links')))
+            except (TypeError, ValueError) as exc:
+                self.reply(400, dict(error=str(exc)))
+            except (OSError, sqlite3.Error):
+                self.reply(503, dict(error='History storage is unavailable; retry later'))
         def do_POST(self):
             if self.path not in ('/api/command','/api/settings'):
                 self.reply(404,dict(error='not found')); return
@@ -88,7 +130,9 @@ def serve_web(control, bind, port, token):
 
 def load_web_token(path):
     p=Path(path)
-    if p.stat().st_mode & 0o077:
+    # NTFS uses ACLs, not the POSIX permission bits returned by stat().
+    # The Windows launcher stores its token in the per-user LOCALAPPDATA directory.
+    if not IS_WINDOWS and p.stat().st_mode & 0o077:
         raise ValueError('Web token file must be private (chmod 600)')
     token=p.read_text(encoding='ascii').strip()
     if not re.fullmatch(r'[A-Za-z0-9_-]{32,128}',token):

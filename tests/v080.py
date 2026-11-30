@@ -1,6 +1,5 @@
 """v0.8 regression tests: no real internet, radio, TTS or codec required."""
 import json
-import fcntl
 import secrets
 import struct
 import tempfile
@@ -12,6 +11,7 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
 from d75gateway.audio import VoiceBank, web_announcement
+from d75gateway.platform_io import exclusive_file_lock
 from d75gateway.host_update import HostCatalog, HostUpdater, refresh_hosts, parse_table
 from d75gateway.hosts import load_multi_hosts
 from d75gateway.mmdvm import SILENCE, validate
@@ -89,8 +89,7 @@ class HostTests(unittest.TestCase):
         self.assertIn('DCS019',load_multi_hosts(self.path))
 
     def test_parallel_writer_rejected(self):
-        with (self.path/'.update.lock').open('a+b') as lock:
-            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        with exclusive_file_lock(self.path/'.update.lock'):
             with self.assertRaisesRegex(ValueError,'in progress'): self.refresh()
             self.assertFalse((self.path/'dplus.txt').exists())
 

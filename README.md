@@ -1,19 +1,25 @@
 # D75Gateway
 
-**Version 0.8.0rc2** | Linux, Raspberry Pi and WSL2 | [Project repository](https://github.com/drzh/D75Gateway)
+**Version 0.8.1** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
 
 A lightweight D-STAR Bluetooth gateway for the Kenwood TH-D75. It runs on Linux with Python 3.7+ and a Bluetooth controller supporting classic RFCOMM. The core gateway uses only the Python standard library.
 
-D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The v0.7.2 baseline has been tested by the project owner on both platforms; this release candidate requires a new hardware regression pass. Native Windows and macOS are not currently supported.
+D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; Windows hardware validation is pending. macOS is not supported.
 
 ## Features
 
 - REF (DPlus), XRF (DExtra), DCS, and XLX via DCS or DExtra.
 - Local Echo, Info, link/unlink announcements, Bluetooth and network recovery.
 - Optional persistent link intent, including explicit unlink and server refusal handling.
-- English and Simplified Chinese web dashboard, favorites, Last Heard, and independent voice settings.
+- English and Simplified Chinese web dashboard, favorites, and independent voice settings.
+- Local SQLite QSO metadata and reflector link history, persistent Last Heard, search, rolling statistics, CSV/JSON export and configurable retention.
+- Bundled English and Mandarin voice pairs and an initial reflector catalog; no first-run resource download is needed for a known target.
 - Optional Mandarin AMBE generation, compact token spacing, whole-identifier clips and local voice preview.
 - Managed HTTPS reflector host lists, configurable fallback sources, local overrides, background refresh and status reporting.
+
+## Native Windows executable
+
+See [native Windows setup and build](docs/windows.md). The Windows CI workflow is designed to produce a standalone `D75Gateway.exe` without requiring WSL or a separately installed Python on the end-user PC. The portable launcher stores private files in `%LOCALAPPDATA%\D75Gateway`. The first launch copies the bundled voice banks and host tables into the writable user directory without replacing existing data. Speech-free operation is still available with `--allow-no-audio` if no bank is present. A Windows Bluetooth Classic adapter remains necessary. The native Windows preview is loopback-only and requires hardware validation.
 
 ## Quick start
 
@@ -25,15 +31,14 @@ cd D75Gateway
 ```
 
 ```bash
-python3 -m d75gateway.resource_setup --init-dirs
+python3 -m d75gateway.resource_setup --install-defaults
 python3 -m d75gateway --help
 python3 -m tests.run_offline
 ```
 
-The source distribution does not include real AMBE banks or host lists. Import assets from your own existing installation or another authorized source:
+The v0.8.1 archive includes four default AMBE voice pairs and three host tables with upstream baselines. The gateway seeds missing defaults automatically at startup; no TTS, codec, Pi-Star import or first-run HTTP download is required for the supplied catalog. Existing local data is never replaced by the seed. Validate it with:
 
 ```bash
-python3 -m d75gateway.resource_setup
 python3 -m d75gateway.resource_setup --check
 python3 -m d75gateway --callsign N0CALL --self-test
 ```
@@ -63,7 +68,7 @@ sudo python3 -m d75gateway \
   --network --run
 ```
 
-The initial reflector must resolve from the local host catalog or a successful bootstrap download. A usable partial local catalog can start without waiting for HTTP downloads; any missing tables are refreshed in the background when enabled. To run without any host download attempts, add `--hosts-offline` (local host records are still required in network mode). The gateway accepts an explicitly absent D75Link systemd unit but refuses Bluetooth startup if the old service is running or its state cannot be established.
+The initial reflector must resolve from the seeded/local host catalog or a successful bootstrap download. A usable partial local catalog can start without waiting for HTTP downloads; any missing tables are refreshed in the background when enabled. To run without any host download attempts, add `--hosts-offline` (local host records are still required in network mode). The gateway accepts an explicitly absent D75Link systemd unit but refuses Bluetooth startup if the old service is running or its state cannot be established.
 
 For Windows WSL setup, see [WSL installation](docs/wsl.md).
 
@@ -90,9 +95,13 @@ The dashboard can switch between English and Simplified Chinese independently of
 
 `/tmp` is suitable only for testing; files may be lost after reboot. For lasting deployments, put your data directory, state, token and settings in private, writable persistent paths. On read-only Pi-Star installations, do not remount the system from the gateway.
 
+## Persistent QSO history
+
+Network mode records completed accepted RX/TX streams and reflector link events in `DATA_DIR/history.sqlite3` by default. The dashboard supports callsign, reflector, direction and date filters, persistent Last Heard, 1/7/30-day rolling statistics and CSV/JSON exports. The radio loop performs no SQL or disk writes for history. The history is local-only and contains metadata, not audio or slow-data payloads. The default retention is 90 days; set `--history-days 30`, `--history-days 0` (unlimited), `--history-file /path/to/history.sqlite3` or `--no-history` for privacy. See [history and privacy](docs/history.md).
+
 ## Voice banks
 
-The default gateway voice uses existing English AMBE assets. A missing or invalid optional Mandarin bank falls back to English. The v0.8 voice generation tool supports trimming outer silence and pre-generating favorite reflector identifiers. Existing voice banks remain compatible; there is no need to regenerate v0.8 banks when upgrading to RC2. See [voice bank generation](docs/voice.md).
+The default gateway voice uses existing English AMBE assets. A missing or invalid optional Mandarin bank falls back to English. The v0.8 voice generation tool supports trimming outer silence and pre-generating favorite reflector identifiers. Existing voice banks remain compatible; there is no need to regenerate v0.8 banks when upgrading to v0.8.1. See [voice bank generation](docs/voice.md).
 
 ## Managed host lists
 
@@ -116,4 +125,4 @@ Use `--hosts-update-hours 0` for manual-only updates (and initial bootstrap when
 
 All repository documentation, release notes and developer instructions are maintained in English for the global amateur radio community. This does not restrict localized user interfaces or voice prompts.
 
-The repository excludes private radio captures, operator-specific callsign and MAC configuration, access tokens, D75Link binaries, real AMBE banks, host snapshots and optional TTS/codec binaries. A project-wide license has not yet been selected. Public visibility alone does not grant an open-source license; review source provenance and third-party rights before public redistribution or adding a license. See [NOTICE.md](NOTICE.md).
+The repository excludes private radio captures, operator-specific callsign and MAC configuration, access tokens, D75Link binaries, private runtime databases, mutable host snapshots, generated voice work files and optional TTS/codec binaries. The maintainer-supplied default voice and host assets are included under `resources/defaults/`; redistribution authorization is not independently verified. A project-wide license has not yet been selected. Public visibility alone does not grant an open-source license; review source provenance and third-party rights before public redistribution or adding a license. See [NOTICE.md](NOTICE.md).

@@ -58,9 +58,10 @@ def recovery_self_test(bank, callsign, local_module):
             assert not (s.queued or s.playing or s.status_pending or s.rx_id is not None)
         st = store()
         assert st.desired == 'REF030C' and st.dirty and st.flush(1)
-        assert path.stat().st_mode & 0o777 == 0o600
+        if os.name != 'nt':
+            assert path.stat().st_mode & 0o777 == 0o600
         assert store(fallback='XRF757A').desired == 'REF030C'
-        checks.append('Missing state uses CLI default; atomic 0600 JSON restored over different CLI default')
+        checks.append('Missing state uses CLI default; atomic private JSON restored over different CLI default')
         st.update('XLX002A', confirmed='XLX002A')
         assert st.flush(2)
         st.update('XRF757A')

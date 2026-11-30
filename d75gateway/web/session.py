@@ -11,7 +11,7 @@ class WebSession(RecoverySession):
 
     def say(self, event, reflector, now):
         language, bank, mode = self.web.voice()
-        if mode == 'off':
+        if bank is None or mode == 'off':
             self.log('Local status announcement muted')
             return
         packets, tokens = web_announcement(bank, language, event, reflector, mode,
@@ -25,9 +25,13 @@ class WebSession(RecoverySession):
 
         Speak the actual status, not a simulated successful link.
         """
+        if not self.web.banks:
+            self.log('Local preview unavailable: no voice bank installed')
+            return
         if language not in self.web.banks:
-            language = 'en_US' if 'en_US' in self.web.banks else 'en_GB'
-        bank = self.web.banks[language]
+            language, bank, _ = self.web.voice()
+        else:
+            bank = self.web.banks[language]
         target = self.link.target if self.link.linked else None
         event = 'linked' if target else 'notlinked'
         packets, tokens = web_announcement(bank, language, event, target, mode,

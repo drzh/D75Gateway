@@ -1,6 +1,6 @@
 # Mandarin voice banks
 
-D-STAR requires pre-encoded AMBE frames; it cannot directly play TTS MP3 or WAV files. The default English voice banks can be imported from an authorized existing Pi-Star installation. The gateway reads project-local `d75gateway/resources/audio/` by default, with `--voice-dir` as an optional override. It falls back to English if the optional selected Mandarin bank is unavailable or invalid. TTS and an AMBE encoder are not needed during gateway operation.
+D-STAR requires pre-encoded AMBE frames; it cannot directly play TTS MP3 or WAV files. v0.8.1 includes the maintainer-supplied US and UK English and Mandarin female and male AMBE banks. Missing pairs are seeded automatically; existing voice packs are retained. Alternate banks can be imported from an authorized source. The gateway reads project-local `d75gateway/resources/audio/` by default, with `--voice-dir` as an optional override. It falls back to an installed bank if the selected optional bank is unavailable or invalid. Native Windows defaults to `%LOCALAPPDATA%\D75Gateway\audio`; with `--allow-no-audio`, no installed bank means spoken status is unavailable but Echo and digital voice remain usable. TTS and an AMBE encoder are not needed during gateway operation.
 
 Generate voice assets on a development computer with Edge TTS, FFmpeg and `xombe-enc` installed. The owner successfully auditioned the earlier Mandarin male and female banks on a real TH-D75. The v0.8 compact timing changes should be auditioned on your own radio; RC2 does not change the encoder or voice assembly.
 

@@ -1,6 +1,6 @@
 # Windows Subsystem for Linux (WSL2)
 
-D75Gateway runs as a Linux process inside WSL2. A recent WSL kernel with Bluetooth, RFCOMM and USB Bluetooth support is required. WSL's software version number is separate from the WSL2 VM architecture. Native Windows Bluetooth access is not implemented.
+D75Gateway runs as a Linux process inside WSL2. A recent WSL kernel with Bluetooth, RFCOMM and USB Bluetooth support is required. WSL's software version number is separate from the WSL2 VM architecture. For the experimental native Windows backend without WSL, see [native Windows setup](windows.md).
 
 ## Check Linux support
 

@@ -1,14 +1,16 @@
 """Bluetooth ownership, signal handling and event loops."""
 
 import logging
-import select
 import signal
 import socket
+import sqlite3
 import subprocess
 import time
 from pathlib import Path
 
 from d75gateway.audio import web_banks
+from d75gateway.platform_io import IS_WINDOWS, radio_lock, require_rfcomm, wait_readable
+from d75gateway.history import HistoryStore, SessionHistory
 from d75gateway.hosts import load_multi_hosts
 from d75gateway.host_update import HostCatalog, HostUpdater, refresh_hosts
 from d75gateway.resource_setup import HOST_FILES, import_available_hosts
@@ -22,6 +24,9 @@ from d75gateway.web.session import WebSession
 
 
 def ensure_stopped():
+    if IS_WINDOWS:
+        # Windows has no systemd. The named radio lock excludes our own processes.
+        return
     # An uninstalled D75Link service is legitimate; ambiguous failures are not.
     result = subprocess.run(['systemctl', 'show', '--property=LoadState',
                              '--property=ActiveState', 'd75link.service'],
@@ -37,9 +42,13 @@ def ensure_stopped():
 
 
 def run_radio(args, bank):
+    require_rfcomm()
+    with radio_lock(args.address):
+        _run_radio(args, bank)
+
+
+def _run_radio(args, bank):
     logger = logging.getLogger('d75-local')
-    if not hasattr(socket, 'AF_BLUETOOTH') or not hasattr(socket, 'BTPROTO_RFCOMM'):
-        raise RuntimeError('Linux Python Bluetooth RFCOMM support is unavailable')
     stopping = [False]
     def stop(signum, stack):
         stopping[0] = True
@@ -63,8 +72,7 @@ def run_radio(args, bank):
                 session.start(time.monotonic())
                 try:
                     while not stopping[0]:
-                        readable, _, _ = select.select([sock], [], [],
-                            session.timeout(time.monotonic()))
+                        readable = wait_readable([sock], session.timeout(time.monotonic()))
                         if readable:
                             chunk = sock.recv(4096)
                             if not chunk:
@@ -122,18 +130,24 @@ def prepare_hosts(args, logger):
 def run_ref(args, bank):
     logger = logging.getLogger('d75-gateway')
     hosts, incomplete = prepare_hosts(args, logger)
-    if not hasattr(socket, 'AF_BLUETOOTH') or not hasattr(socket, 'BTPROTO_RFCOMM'):
-        raise RuntimeError('Linux Python Bluetooth RFCOMM support is unavailable')
-    # Abstract Unix socket lock: no writable root required, auto-released on exit.
-    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as guard:
+    require_rfcomm()
+    with radio_lock(args.address):
+        history, history_error = None, None
+        if not args.no_history:
+            try:
+                history = HistoryStore(args.history_file, args.history_days, logger.warning)
+                logger.info('Local QSO history: %s (retention: %s days; 0 = unlimited)', args.history_file, args.history_days)
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                history_error = str(exc)[:200]
+                logger.warning('History unavailable; gateway continues: %s', history_error)
         try:
-            guard.bind('\0d75gateway-' + args.address.upper().replace(':', ''))
-        except OSError as exc:
-            raise RuntimeError('Cannot acquire gateway lock for this radio: {}'.format(exc))
-        _run_recovery(args, bank, hosts, logger, incomplete)
+            _run_recovery(args, bank, hosts, logger, incomplete, history, history_error)
+        finally:
+            if history:
+                history.close()
 
 
-def _run_recovery(args, bank, hosts, logger, incomplete=False):
+def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, history_error=None):
     stopping = [False]
     def stop(signum, stack):
         stopping[0] = True
@@ -156,7 +170,7 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False):
     web = server = web_thread = handler = None
     if args.web:
         banks = web_banks(args.audio_dir, args.voice_dir, bank, args.language, logger.info)
-        web = WebControl(hosts, banks, args.language, args.web_settings_file, args.callsign, logger.info, args.web_language, updater=updater)
+        web = WebControl(hosts, banks, args.language, args.web_settings_file, args.callsign, logger.info, args.web_language, updater=updater, history=history, history_error=history_error)
         server, web_thread = serve_web(web, args.web_bind, args.web_port, load_web_token(args.web_token_file))
         handler = WebLogHandler(web); logger.addHandler(handler)
         logger.info('Web dashboard listening on http://%s:%s (trusted LAN only)', args.web_bind, args.web_port)
@@ -179,13 +193,14 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False):
                                     store, resolver, args.enable_tx, not args.no_startup_announcement,
                                     args.local_module, args.max_echo_seconds)
                     s = WebSession(web, *session_args) if web else RecoverySession(*session_args)
+                    s.history = SessionHistory(history) if history else None
                     try:
                         s.start(time.monotonic())
                         if web: web.publish(store, s, time.monotonic(), True)
                         while not stopping[0]:
                             udp = s.link.sock
                             sockets = [radio] + ([udp] if udp is not None else [])
-                            ready, _, _ = select.select(sockets, [], [], s.timeout(time.monotonic()))
+                            ready = wait_readable(sockets, s.timeout(time.monotonic()))
                             if radio in ready:
                                 chunk = radio.recv(4096)
                                 if not chunk:
@@ -203,6 +218,9 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False):
                             s.shutdown(time.monotonic())
                         except OSError:
                             s.link.close()
+                        finally:
+                            if s.history:
+                                s.history.finish(time.monotonic())
                         store.flush(time.monotonic())
                         if web: web.publish(store, None, time.monotonic(), True)
             except OSError as exc:

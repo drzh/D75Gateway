@@ -1,4 +1,4 @@
-"""Copy and validate private runtime assets without network or service changes."""
+"""Install, copy and validate runtime assets without network or service changes."""
 import argparse
 import os
 from pathlib import Path
@@ -8,7 +8,9 @@ import tempfile
 
 from d75gateway.audio import VoiceBank, VOICE_LANGS, check_bank
 
-DEFAULT_DATA_DIR = Path(__file__).resolve().with_name('resources')
+DEFAULT_DATA_DIR = (Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local') / 'D75Gateway'
+                    if os.name == 'nt' else Path(__file__).resolve().with_name('resources'))
+BUNDLED_DIR = Path(__file__).resolve().with_name('resources') / 'defaults'
 HOST_FILES = {'dplus.txt': ('DPlus_Hosts.txt', 'REF'),
               'dextra.txt': ('DExtra_Hosts.txt', 'XRF'),
               'dcs.txt': ('DCS_Hosts.txt', 'DCS')}
@@ -65,8 +67,50 @@ def _copy_new(source, target):
             temp.unlink()
 
 
-DEFAULT_HOST_DIRS = ('/opt/d75gateway/hosts', '/opt/d75link/hosts',
-                     '/usr/local/etc/ircddbgateway', '/usr/local/etc')
+def seed_defaults(data_dir, audio=True, hosts=True, source=BUNDLED_DIR):
+    """Install missing bundled defaults only; never replace operator files.
+
+    A partial voice pair is not mixed with a different release. Upstream
+    snapshots accompany only newly installed host tables, so existing
+    catalogs and their override history remain untouched.
+    """
+    from d75gateway.host_update import _read
+    root, source = Path(data_dir), Path(source)
+    copied = []
+    if audio:
+        dest = root / 'audio'
+        for language in VOICE_LANGS:
+            paths = [dest / (language + suffix) for suffix in ('.ambe', '.indx')]
+            if any(p.exists() for p in paths):
+                continue
+            bank_dir = source / 'audio'
+            if not all((bank_dir / p.name).is_file() for p in paths):
+                continue
+            check_bank(VoiceBank(bank_dir, language), language.startswith('zh_'))
+            for target in paths:
+                _copy_new(bank_dir / target.name, target)
+                copied.append(str(target))
+    if hosts:
+        dest = root / 'hosts'
+        for name, (_, prefix) in HOST_FILES.items():
+            target, original = dest / name, source / 'hosts' / name
+            if target.exists() or not original.is_file():
+                continue
+            _read(original, prefix)
+            upstream = source / 'hosts' / 'upstream' / name
+            baseline = dest / '.upstream' / name
+            if upstream.is_file() and not baseline.exists():
+                _read(upstream, prefix)
+                _copy_new(upstream, baseline)
+                copied.append(str(baseline))
+            _copy_new(original, target)
+            copied.append(str(target))
+    return copied
+
+
+DEFAULT_HOST_DIRS = (() if os.name == 'nt' else
+                     ('/opt/d75gateway/hosts', '/opt/d75link/hosts',
+                      '/usr/local/etc/ircddbgateway', '/usr/local/etc'))
 
 
 def import_available_hosts(directory, host_dirs=DEFAULT_HOST_DIRS, log=lambda msg: None):
@@ -143,6 +187,7 @@ def main():
     parser.add_argument('--download-missing', action='store_true', help='Download missing local host resources from HTTPS sources')
     parser.add_argument('--hosts-source', action='append', help='HTTPS base URL; repeat for fallback order')
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--install-defaults', action='store_true', help='Copy missing bundled voice banks and host tables into the data directory')
     mode.add_argument('--check', action='store_true', help='Validate existing assets without changing files')
     mode.add_argument('--init-dirs', action='store_true', help='Create empty resource directories without importing or downloading')
     args = parser.parse_args()
@@ -152,14 +197,22 @@ def main():
                 (args.data_dir / name).mkdir(parents=True, exist_ok=True)
             print('Resource directories ready: {}'.format(args.data_dir.resolve()))
             return
-        if args.check:
+        if args.install_defaults:
+            for path in seed_defaults(args.data_dir):
+                print('Installed default: ' + path)
+            counts = check_resources(args.data_dir)
+        elif args.check:
+            counts = check_resources(args.data_dir)
+        elif not (args.hosts_from or args.audio_from or args.voices_from or args.download_missing):
+            for path in seed_defaults(args.data_dir):
+                print('Installed default: ' + path)
             counts = check_resources(args.data_dir)
         else:
             for name in ('audio', 'hosts'):
                 (args.data_dir / name).mkdir(parents=True, exist_ok=True)
-            host_dirs = args.hosts_from or ['/opt/d75gateway/hosts', '/opt/d75link/hosts', '/usr/local/etc/ircddbgateway', '/usr/local/etc']
-            audio_dirs = args.audio_from or ['/usr/local/etc/ircddbgateway', '/usr/local/etc/dstarrepeater', '/usr/local/etc']
-            voice_dirs = args.voices_from or ['/tmp/d75-voices']
+            host_dirs = args.hosts_from or DEFAULT_HOST_DIRS
+            audio_dirs = args.audio_from or ([] if os.name == 'nt' else ['/usr/local/etc/ircddbgateway', '/usr/local/etc/dstarrepeater', '/usr/local/etc'])
+            voice_dirs = args.voices_from or ([] if os.name == 'nt' else ['/tmp/d75-voices'])
             if args.download_missing and any(
                     not (args.data_dir/'hosts'/name).is_file() and not any(
                         (Path(d)/filename).is_file() for d in host_dirs for filename in (name, remote))

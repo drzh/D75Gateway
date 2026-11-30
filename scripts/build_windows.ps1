@@ -1,0 +1,37 @@
+# Run on 64-bit Windows with Python 3.12 installed, or in the GitHub Actions job.
+# Build-time dependencies are NOT required on end-user machines.
+$ErrorActionPreference = 'Stop'
+Set-Location (Join-Path $PSScriptRoot '..')
+function Invoke-CheckedPython {
+    & python @args
+    if ($LASTEXITCODE -ne 0) { throw "Python command failed: $args" }
+}
+Invoke-CheckedPython -c "import os,struct; assert os.name == 'nt' and struct.calcsize('P') == 8"
+Invoke-CheckedPython -m pip install 'pyinstaller==6.22.3'
+Invoke-CheckedPython -m PyInstaller --noconfirm --clean --onefile --console --name D75Gateway --add-data 'd75gateway/web/assets;d75gateway/web/assets' --add-data 'd75gateway/resources/defaults;d75gateway/resources/defaults' d75_windows.py
+$exe = Join-Path $PWD 'dist\D75Gateway.exe'
+& $exe --version
+if ($LASTEXITCODE -ne 0) { throw 'Executable version smoke test failed' }
+& $exe --help
+if ($LASTEXITCODE -ne 0) { throw 'Executable CLI smoke test failed' }
+$testDir = Join-Path ([System.IO.Path]::GetTempPath()) ('d75gateway-test-' + [guid]::NewGuid())
+try {
+    & $exe --resources --install-defaults --data-dir $testDir
+    if ($LASTEXITCODE -ne 0) { throw 'Executable bundled resource initialization failed' }
+    & $exe --resources --check --data-dir $testDir
+    if ($LASTEXITCODE -ne 0) { throw 'Executable bundled resource validation failed' }
+    Invoke-CheckedPython -c "from pathlib import Path; import sys; from d75gateway.resource_setup import check_resources; from d75gateway.hosts import load_multi_hosts; p=Path(sys.argv[1]); c=check_resources(p); assert len(c)==7 and len(load_multi_hosts(p/'hosts'))==3010" $testDir
+    foreach ($lang in @('en_US','en_GB')) {
+        & $exe --callsign N0CALL --language $lang --data-dir $testDir --self-test
+        if ($LASTEXITCODE -ne 0) { throw "Executable offline self-test failed: $lang" }
+    }
+} finally {
+    if (Test-Path $testDir) { Remove-Item -Recurse -Force $testDir }
+}
+Copy-Item docs\windows.md dist\README-Windows.md -Force
+Copy-Item NOTICE.md dist\NOTICE.md -Force
+# Collect build runtime licensing files for review and redistribution.
+Invoke-CheckedPython -c "from pathlib import Path; import sys,shutil,importlib.metadata as m; out=Path('dist')/'third-party-notices'; out.mkdir(exist_ok=True); src=Path(sys.base_prefix)/'LICENSE.txt'; assert src.is_file(), 'CPython LICENSE.txt missing'; shutil.copyfile(src,out/'CPython-LICENSE.txt'); d=m.distribution('pyinstaller'); files=[f for f in d.files or [] if 'license' in str(f).lower() or 'copying' in str(f).lower()]; [shutil.copyfile(d.locate_file(f),out/('PyInstaller-'+str(i)+'-'+Path(f).name)) for i,f in enumerate(files) if d.locate_file(f).is_file()]; assert any(out.glob('PyInstaller-*')), 'PyInstaller license metadata missing'"
+$hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -Path dist\SHA256SUMS.txt -Value "$hash  D75Gateway.exe" -Encoding ascii
+Write-Host "Standalone executable: $exe"

@@ -8,10 +8,13 @@ D75Gateway/
 │   ├── __main__.py           # python -m d75gateway
 │   ├── cli.py                # argument parsing, startup, self-tests
 │   ├── runner.py             # Bluetooth socket, event loop, recovery
+│   ├── platform_io.py        # platform locks, readiness and persistence
+│   ├── windows_app.py        # native Windows executable launcher
 │   ├── mmdvm.py              # frame parser, wire format, CRC, timing
+│   ├── history.py            # queued SQLite QSO and link metadata
 │   ├── audio.py              # AMBE banks, assembly, announcements
 │   ├── resource_setup.py     # local asset import and validation
-│   ├── resources/           # private local assets (not tracked)
+│   ├── resources/           # immutable defaults + ignored writable local data
 │   ├── hosts.py              # host parsing and XLX transport selection
 │   ├── host_update.py        # HTTPS sources, validation, background refresh
 │   ├── state.py              # persistent link intent, atomic writes
@@ -92,3 +95,9 @@ flowchart TD
 | CLI arguments | `cli.py` |
 
 The original self-tests are in `selftests/`, so `--self-test` remains available on deployed systems. CI does not need a real radio, speech bank or public reflector.
+
+## Native Windows portability
+
+The Windows preview reuses the same RFCOMM socket and session interfaces. Platform-specific locking, readiness and directory flushing live in `platform_io.py`. The Windows launcher selects per-user storage; the gateway protocol and voice scheduling are shared. Windows `select` calls are separated by socket to avoid mixing Winsock providers. See [native Windows setup](windows.md) for limitations and the executable build workflow.
+
+The optional persistent history observer is attached to each recovery session. It tracks accepted RX/TX streams and link-state transitions in memory. A bounded queue hands finished metadata to one SQLite writer thread; HTTP workers query separate read-only connections. Retention and disk failures do not modify the session state machine. See [history](history.md).

@@ -27,7 +27,9 @@ class RecoverySession(MultiSession):
         super().start(now)
 
     def state_change(self, state, target, now):
-        # Record intent before any EOT send can raise on Bluetooth loss.
+        # History and intent precede any EOT send that could fail on Bluetooth loss.
+        if self.history:
+            self.history.link_state(state, target, self.link.protocol)
         if state in ('rw', 'ro'):
             self.store.update(target, confirmed=target)
         elif state == 'refused':
@@ -42,8 +44,10 @@ class RecoverySession(MultiSession):
         same_outage = (state == 'waiting' and self.last_report == 'notlinked'
                        and self.link.backoff > 2.0)
         if same_outage:
+            if self.history:
+                self.history.end('TX', now, 'link_lost')
             self.tx_id = None
-            self.end_network_rx()
+            self.end_network_rx(now, 'link_lost')
         else:
             super().state_change(state, target, now)
 

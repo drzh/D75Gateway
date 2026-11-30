@@ -6,6 +6,7 @@ import os
 import tempfile
 
 from d75gateway.hosts import ALL_RE
+from d75gateway.platform_io import sync_parent
 
 
 class LinkStateStore:
@@ -82,13 +83,9 @@ class LinkStateStore:
                 os.fsync(f.fileno())
             os.replace(temp, str(self.path))
             temp = None
-            # Flush directory metadata as well; if this fails, report that
-            # durability is not guaranteed and retry at the next idle period.
-            fd = os.open(str(self.path.parent), os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(fd)
-            finally:
-                os.close(fd)
+            # Flush directory metadata on POSIX as well. Windows performs
+            # the file flush and atomic replacement, not a directory fsync.
+            sync_parent(self.path)
             self.dirty, self.retry_at = False, 0.0
             self.log('Saved link state: desired={} last_confirmed={} refused={}'.format(
                 self.desired, self.last_confirmed, self.refused))

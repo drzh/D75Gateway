@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "d75gateway"
-version = "0.8.0rc2"
+version = "0.8.1"
 description = "D-STAR Bluetooth gateway for the Kenwood TH-D75"
 readme = "README.md"
 requires-python = ">=3.7"
@@ -22,5 +22,5 @@ d75-build-chinese-voice = "d75gateway.voice_builder:main"
 include = ["d75gateway*"]
 
 [tool.setuptools.package-data]
-"d75gateway" = ["resources/README.md"]
+"d75gateway" = ["resources/README.md", "resources/defaults/audio/*.ambe", "resources/defaults/audio/*.indx", "resources/defaults/hosts/*.txt", "resources/defaults/hosts/upstream/*.txt"]
 "d75gateway.web" = ["assets/*.html", "assets/*.css", "assets/*.js"]
