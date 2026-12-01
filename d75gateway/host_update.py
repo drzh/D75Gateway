@@ -101,8 +101,13 @@ def download(filename, sources=None, previous_count=0, opener=None):
                 raise ValueError('Suspicious host list shrinkage')
             return data, final_url
         except (OSError, ValueError) as exc:
-            if isinstance(exc, HTTPError):
-                exc.close()
+            # Python 3.9 HTTPError may have no initialized file wrapper when
+            # the response body is absent. Do not let cleanup mask the HTTP error.
+            if isinstance(exc, HTTPError) and exc.fp is not None:
+                try:
+                    exc.close()
+                except OSError:
+                    pass  # Preserve the original failure and try the next source.
             failures.append('{}: {}'.format(url, str(exc)[:180]))
     raise OSError('All Hosts sources failed for {}: {}'.format(filename, '; '.join(failures)))
 

@@ -49,6 +49,49 @@ class RC2Tests(unittest.TestCase):
         self.assertEqual(url, self.sources[1]+'DPlus_Hosts.txt')
         self.assertEqual(data, self.data['DPlus_Hosts.txt'])
 
+    def test_bodyless_http_error_skips_close(self):
+        class BodylessError(HTTPError):
+            def __init__(self, url, code, msg, headers, fp):
+                super().__init__(url, code, msg, headers, fp)
+                self.fp = None  # Newer Python creates an empty BytesIO instead.
+
+            def close(self):
+                # Reproduce the Python 3.9 uninitialized-wrapper failure.
+                raise KeyError('file')
+
+        def opener(req, timeout):
+            if 'primary' in req.full_url:
+                raise BodylessError(req.full_url, 403, 'Forbidden', {}, None)
+            return Response(self.data['DPlus_Hosts.txt'], req.full_url)
+        data, url = download('DPlus_Hosts.txt', self.sources, opener=opener)
+        self.assertEqual(data, self.data['DPlus_Hosts.txt'])
+        self.assertEqual(url, self.sources[1]+'DPlus_Hosts.txt')
+
+    def test_http_error_response_closed_before_fallback(self):
+        body = io.BytesIO(b'Forbidden')
+
+        def opener(req, timeout):
+            if 'primary' in req.full_url:
+                raise HTTPError(req.full_url, 403, 'Forbidden', {}, body)
+            self.assertTrue(body.closed)
+            return Response(self.data['DPlus_Hosts.txt'], req.full_url)
+        _, url = download('DPlus_Hosts.txt', self.sources, opener=opener)
+        self.assertEqual(url, self.sources[1]+'DPlus_Hosts.txt')
+
+    def test_http_error_cleanup_failure_preserves_original_error(self):
+        class CloseError(HTTPError):
+            def close(self):
+                raise OSError('Response cleanup failed')
+
+        def opener(req, timeout):
+            raise CloseError(req.full_url, 403, 'Forbidden', {}, io.BytesIO())
+        with self.assertRaises(OSError) as exc:
+            download('DCS_Hosts.txt', self.sources, opener=opener)
+        for base in self.sources:
+            self.assertIn(base+'DCS_Hosts.txt', str(exc.exception))
+        self.assertIn('403', str(exc.exception))
+        self.assertNotIn('Response cleanup failed', str(exc.exception))
+
     def test_invalid_and_shrunk_response_fallback(self):
         for bad in (b'<html>no</html>', b'REF030 ref.example\n'):
             def opener(req, timeout):
