@@ -14,7 +14,7 @@ import time
 from d75gateway import __version__
 from d75gateway.audio import VOICE_LANGS
 from d75gateway.hosts import ALL_RE
-from d75gateway.platform_io import sync_parent
+from d75gateway.platform_io import sync_parent, monotonic
 
 
 UI_LANGS = ('zh_CN', 'en_US')
@@ -50,7 +50,7 @@ class WebControl:
         self.snapshot = dict(bluetooth=False, link_state='idle', target=None, desired=None,
                              confirmed=None, protocol=None, tx_allowed=False, activity='idle',
                              state_dirty=False, uptime=0)
-        self.started, self.next_snapshot = time.monotonic(), 0
+        self.started, self.next_snapshot = monotonic(), 0
         self.settings = dict(schema=1, callsign=callsign, ui_language=ui_language,
                              voice_language=language, voice_mode='full', favorites=[])
         self.saved = None
@@ -181,7 +181,7 @@ class WebControl:
             with self.lock:
                 if not self.snapshot['bluetooth']:
                     raise ValueError('radio is disconnected')
-        try: self.commands.put_nowait((time.monotonic()+30,action,target))
+        try: self.commands.put_nowait((monotonic()+30,action,target))
         except queue.Full: raise ValueError('command queue full; retry later')
 
     def process(self, store, session, now):

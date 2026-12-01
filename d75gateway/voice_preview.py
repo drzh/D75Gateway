@@ -12,7 +12,7 @@ from pathlib import Path
 from d75gateway.mmdvm import (EOT, FrameParser, HEADER_GAP, NULL_SLOW,
                              SILENCE, SYNC, VOICE_INTERVAL, frame, make_header, validate)
 from d75gateway.runner import ensure_stopped
-from d75gateway.platform_io import radio_lock, require_rfcomm
+from d75gateway.platform_io import monotonic, radio_lock, require_rfcomm
 from d75gateway.voice_builder import read_frame_file
 
 
@@ -31,9 +31,9 @@ def play_stream(sock, packets, settle=.35):
     validate(packets)
     parser = FrameParser()
     def wait(seconds):
-        deadline = time.monotonic() + seconds
+        deadline = monotonic() + seconds
         while True:
-            ready, _, _ = select.select([sock], [], [], max(0, deadline-time.monotonic()))
+            ready, _, _ = select.select([sock], [], [], max(0, deadline-monotonic()))
             if not ready:
                 return
             chunk = sock.recv(4096)
@@ -44,7 +44,7 @@ def play_stream(sock, packets, settle=.35):
                     raise RuntimeError('Radio busy; preview aborted')
                 if packet[2] == 0x7f:
                     raise RuntimeError('Radio returned NAK; preview aborted')
-            if time.monotonic() >= deadline:
+            if monotonic() >= deadline:
                 return
     started = False
     try:
@@ -52,14 +52,14 @@ def play_stream(sock, packets, settle=.35):
         started = True
         sock.sendall(packets[0])
         delay = HEADER_GAP
-        previous = time.monotonic()
+        previous = monotonic()
         for packet in packets[1:]:
-            wait(max(0, previous + delay - time.monotonic()))
-            now = time.monotonic()
+            wait(max(0, previous + delay - monotonic()))
+            now = monotonic()
             if now - previous - delay > .15:
                 raise RuntimeError('Playback timing overrun; preview aborted')
             sock.sendall(packet)
-            if time.monotonic() - now > .15:
+            if monotonic() - now > .15:
                 raise RuntimeError('Bluetooth send stalled; preview aborted')
             previous = now
             delay = VOICE_INTERVAL

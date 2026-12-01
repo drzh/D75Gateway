@@ -3,7 +3,7 @@
 from collections import deque
 import re
 import secrets
-import time
+from d75gateway.platform_io import monotonic, next_voice_due
 
 from d75gateway.hosts import REF_RE
 from d75gateway.mmdvm import EOT, FrameParser, HEADER_GAP, NULL_SLOW, SILENCE, SYNC, VOICE_INTERVAL, crc16, frame
@@ -84,7 +84,7 @@ class RefSession(Session):
 
     def end_network_rx(self, now=None, reason='interrupted'):
         if self.history:
-            self.history.end('RX', time.monotonic() if now is None else now, reason)
+            self.history.end('RX', monotonic() if now is None else now, reason)
         if self.rx_id is not None and self.rx_header is None:
             self.send(EOT)
         self.rx_id, self.rx_header, self.rx_next_seq = None, None, None
@@ -230,7 +230,7 @@ class RefSession(Session):
                 if self.history:
                     self.history.voice('RX')
                 if len(self.rx_buf) > 30:
-                    self.log('Network RX buffer overrun; abort stream')
+                    self.log('Network RX buffer overrun ({} queued frames); abort stream'.format(len(self.rx_buf)))
                     self.end_network_rx(now, 'overrun')
 
     def tick(self, now):
@@ -253,7 +253,7 @@ class RefSession(Session):
                         self.rx_due = now + .01
                 elif self.rx_buf:
                     self.send(self.rx_buf.popleft())
-                    self.rx_due = now + VOICE_INTERVAL
+                    self.rx_due = next_voice_due(self.rx_due, now, VOICE_INTERVAL)
                 elif self.rx_ended:
                     self.end_network_rx(now, self.rx_end_reason)
                     self.log('Network RX end')

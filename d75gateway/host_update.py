@@ -13,7 +13,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.parse import urlsplit
 from urllib.error import HTTPError
 from d75gateway import __version__
-from d75gateway.platform_io import exclusive_file_lock
+from d75gateway.platform_io import exclusive_file_lock, monotonic
 
 from d75gateway.hosts import load_multi_hosts
 from d75gateway.resource_setup import HOST_FILES, DEFAULT_DATA_DIR
@@ -231,7 +231,7 @@ class HostUpdater:
         self.sources = normalize_sources(sources)
         self.lock = threading.Lock()
         self.running = False
-        self.next_at = time.monotonic() if initial_refresh and hours else (time.monotonic() + hours * 3600 if hours else float('inf'))
+        self.next_at = monotonic() if initial_refresh and hours else (monotonic() + hours * 3600 if hours else float('inf'))
         previous = read_refresh_status(directory)
         self.result = None
         self.last = previous.get('last')
@@ -250,7 +250,7 @@ class HostUpdater:
             raise ValueError('Refresh interval must be 0 or 1-720 hours')
         with self.lock:
             self.hours = hours
-            self.next_at = time.monotonic() + hours * 3600 if hours else float('inf')
+            self.next_at = monotonic() + hours * 3600 if hours else float('inf')
 
     def request(self):
         with self.lock:
@@ -277,7 +277,7 @@ class HostUpdater:
             with self.lock:
                 self.running = False
                 # Bound retries after a network failure; manual refresh still available.
-                self.next_at = (time.monotonic() + (min(3600, self.hours*3600) if self.error else self.hours*3600)
+                self.next_at = (monotonic() + (min(3600, self.hours*3600) if self.error else self.hours*3600)
                                 if self.hours else float('inf'))
 
     def tick(self, catalog, now, keep=()):

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from d75gateway.audio import web_banks
-from d75gateway.platform_io import IS_WINDOWS, radio_lock, require_rfcomm, wait_readable
+from d75gateway.platform_io import IS_WINDOWS, monotonic, radio_lock, require_rfcomm, wait_readable
 from d75gateway.history import HistoryStore, SessionHistory
 from d75gateway.hosts import load_multi_hosts
 from d75gateway.host_update import HostCatalog, HostUpdater, refresh_hosts
@@ -69,16 +69,16 @@ def _run_radio(args, bank):
                 session = Session(bank, args.callsign, sock.sendall, logger.info,
                                   args.demo_links, not args.no_startup_announcement,
                                   args.local_module, args.max_echo_seconds)
-                session.start(time.monotonic())
+                session.start(monotonic())
                 try:
                     while not stopping[0]:
-                        readable = wait_readable([sock], session.timeout(time.monotonic()))
+                        readable = wait_readable([sock], session.timeout(monotonic()))
                         if readable:
                             chunk = sock.recv(4096)
                             if not chunk:
                                 raise ConnectionError('Radio disconnected')
-                            session.feed(chunk, time.monotonic())
-                        session.tick(time.monotonic())
+                            session.feed(chunk, monotonic())
+                        session.tick(monotonic())
                 finally:
                     try:
                         session.stop_audio()
@@ -88,9 +88,9 @@ def _run_radio(args, bank):
             if not stopping[0]:
                 logger.warning('Bluetooth unavailable: %s; retry in %ds', exc, delay)
         if not stopping[0]:
-            until = time.monotonic() + delay
-            while not stopping[0] and time.monotonic() < until:
-                time.sleep(min(0.2, max(0, until - time.monotonic())))
+            until = monotonic() + delay
+            while not stopping[0] and monotonic() < until:
+                time.sleep(min(0.2, max(0, until - monotonic())))
             delay = min(30, delay * 2)
     logger.info('Stopped; no reflector traffic was sent')
 
@@ -129,6 +129,10 @@ def prepare_hosts(args, logger):
 
 def run_ref(args, bank):
     logger = logging.getLogger('d75-gateway')
+    if IS_WINDOWS:
+        info = time.get_clock_info('perf_counter')
+        logger.info('Windows high-resolution voice timing: %s (clock resolution %.3f ms)',
+                    info.implementation, info.resolution * 1000)
     hosts, incomplete = prepare_hosts(args, logger)
     require_rfcomm()
     with radio_lock(args.address):
@@ -174,20 +178,20 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
         server, web_thread = serve_web(web, args.web_bind, args.web_port, load_web_token(args.web_token_file))
         handler = WebLogHandler(web); logger.addHandler(handler)
         logger.info('Web dashboard listening on http://%s:%s (trusted LAN only)', args.web_bind, args.web_port)
-        web.publish(store, None, time.monotonic(), True)
+        web.publish(store, None, monotonic(), True)
     delay = 1
     try:
         while not stopping[0]:
             ensure_stopped()
             connected_at = None
-            store.flush(time.monotonic())
-            update_catalog(time.monotonic())
+            store.flush(monotonic())
+            update_catalog(monotonic())
             try:
                 with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM) as radio:
                     radio.settimeout(10)
                     logger.info('Connecting TH-D75 RFCOMM channel 2')
                     radio.connect((args.address, 2))
-                    connected_at = time.monotonic()
+                    connected_at = monotonic()
                     radio.settimeout(.5)
                     session_args = (bank, args.callsign, radio.sendall, logger.info, hosts,
                                     store, resolver, args.enable_tx, not args.no_startup_announcement,
@@ -195,49 +199,49 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
                     s = WebSession(web, *session_args) if web else RecoverySession(*session_args)
                     s.history = SessionHistory(history) if history else None
                     try:
-                        s.start(time.monotonic())
-                        if web: web.publish(store, s, time.monotonic(), True)
+                        s.start(monotonic())
+                        if web: web.publish(store, s, monotonic(), True)
                         while not stopping[0]:
                             udp = s.link.sock
                             sockets = [radio] + ([udp] if udp is not None else [])
-                            ready = wait_readable(sockets, s.timeout(time.monotonic()))
+                            ready = wait_readable(sockets, s.timeout(monotonic()))
                             if radio in ready:
                                 chunk = radio.recv(4096)
                                 if not chunk:
                                     raise ConnectionError('Bluetooth disconnected')
-                                s.feed(chunk, time.monotonic())
+                                s.feed(chunk, monotonic())
                             if udp is not None and udp in ready and s.link.sock is udp:
-                                s.link.receive(time.monotonic())
-                            update_catalog(time.monotonic(), s)
-                            if web: web.process(store, s, time.monotonic())
-                            s.flush_when_idle(time.monotonic())
-                            s.tick(time.monotonic())
-                            if web: web.publish(store, s, time.monotonic())
+                                s.link.receive(monotonic())
+                            update_catalog(monotonic(), s)
+                            if web: web.process(store, s, monotonic())
+                            s.flush_when_idle(monotonic())
+                            s.tick(monotonic())
+                            if web: web.publish(store, s, monotonic())
                     finally:
                         try:
-                            s.shutdown(time.monotonic())
+                            s.shutdown(monotonic())
                         except OSError:
                             s.link.close()
                         finally:
                             if s.history:
-                                s.history.finish(time.monotonic())
-                        store.flush(time.monotonic())
-                        if web: web.publish(store, None, time.monotonic(), True)
+                                s.history.finish(monotonic())
+                        store.flush(monotonic())
+                        if web: web.publish(store, None, monotonic(), True)
             except OSError as exc:
                 if not stopping[0]:
-                    if connected_at is not None and time.monotonic() - connected_at >= 15:
+                    if connected_at is not None and monotonic() - connected_at >= 15:
                         delay = 1
                     logger.warning('Bluetooth/session unavailable: %s; retry in %ds', exc, delay)
-            until = time.monotonic() + delay
-            while not stopping[0] and time.monotonic() < until:
-                update_catalog(time.monotonic())
+            until = monotonic() + delay
+            while not stopping[0] and monotonic() < until:
+                update_catalog(monotonic())
                 if web:
-                    now = time.monotonic(); web.process(store, None, now)
+                    now = monotonic(); web.process(store, None, now)
                     store.flush(now); web.publish(store, None, now)
-                time.sleep(min(.2, max(0, until - time.monotonic())))
+                time.sleep(min(.2, max(0, until - monotonic())))
             delay = min(30, delay * 2)
     finally:
-        store.flush(time.monotonic(), force=True)
+        store.flush(monotonic(), force=True)
         if server:
             server.shutdown(); server.server_close(); web_thread.join(timeout=2)
             logger.removeHandler(handler)

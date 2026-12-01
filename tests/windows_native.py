@@ -33,6 +33,65 @@ class WindowsNativeTests(unittest.TestCase):
         finally:
             for item in (a,b,c,d): item.close()
 
+    def test_windows_voice_pacing_does_not_accumulate_small_lateness(self):
+        with patch.object(platform_io, 'IS_WINDOWS', True):
+            due = 1.0
+            for n in range(500):
+                now = due + .001
+                following = platform_io.next_voice_due(due, now, .02)
+                self.assertGreaterEqual(following - now, .018 - 1e-9)
+                due = following
+            self.assertAlmostEqual(due, 11.0, places=6)
+            # After a long stall, do not attempt a burst of catch-up frames.
+            self.assertAlmostEqual(platform_io.next_voice_due(due, due + .1, .02), due + .118)
+        with patch.object(platform_io, 'IS_WINDOWS', False):
+            self.assertAlmostEqual(platform_io.next_voice_due(1., 1.001, .02), 1.021)
+
+    def test_windows_continuous_rx_with_scheduler_jitter(self):
+        sent, logs = [], []
+        s = RefSession(None, 'N0CALL', sent.append, logs.append, {})
+        s.link.target, s.link.state = 'REF001C', 'rw'
+        s.link.tick = lambda *a, **kw: None
+        # Valid remote header routed to REF001 C, followed by 3000 voice
+        # frames at exactly 50 fps. Every playout callback is 1 ms late.
+        header = bytearray(make_header('W1AW')[3:-2])
+        header[3:11] = b'REF001 C'
+        with patch.object(platform_io, 'IS_WINDOWS', True):
+            s.network_dv(('header', 1, bytes(header)), 1.)
+            self.assertEqual(s.rx_id, 1)
+            max_queued = 0
+            for i in range(3000):
+                now = 1. + i * .02
+                while s.rx_id is not None and s.rx_due + .001 < now:
+                    s.tick(s.rx_due + .001)
+                s.network_dv(('voice', 1, (i % 21, SILENCE+SYNC)), now)
+                max_queued = max(max_queued, len(s.rx_buf))
+            s.network_dv(('end', 1, 0), 61.)
+            for _ in range(20):
+                if s.rx_id is None:
+                    break
+                s.tick(s.rx_due + .001)
+        self.assertIsNone(s.rx_id)
+        self.assertLess(max_queued, 10)
+        self.assertEqual(sum(p[2] == 0x11 for p in sent), 3000)
+        self.assertFalse(any('overrun' in msg for msg in logs))
+
+    def test_windows_wait_uses_short_sleep_and_nonblocking_select(self):
+        now = [0.0]
+        def fake_sleep(seconds):
+            self.assertGreater(seconds, 0.)
+            self.assertLessEqual(seconds, .001)
+            now[0] += seconds
+        def fake_select(reads, writes, errors, timeout):
+            self.assertEqual(timeout, 0.)
+            return (reads if now[0] >= .004 else [], [], [])
+        with patch.object(platform_io, 'IS_WINDOWS', True), \
+             patch.object(platform_io, 'monotonic', lambda: now[0]), \
+             patch.object(platform_io.time, 'sleep', fake_sleep), \
+             patch.object(platform_io.select, 'select', fake_select):
+            self.assertEqual(platform_io.wait_readable(['radio'], .010), ['radio'])
+            self.assertAlmostEqual(now[0], .004)
+
     def test_radio_lock_released_and_exclusive(self):
         addr = '00:00:00:00:00:01'
         with platform_io.radio_lock(addr):

@@ -6,6 +6,7 @@ import secrets
 import tempfile
 import time
 
+from d75gateway.platform_io import monotonic
 from d75gateway.audio import announcement, web_announcement, web_banks
 from d75gateway.mmdvm import EOT, SILENCE, SYNC, frame, make_header, validate
 from d75gateway.resolver import AsyncIPv4Resolver
@@ -76,34 +77,34 @@ def web_self_test(bank, callsign, local_module, audio_dir, language):
             checks.append('Bilingual preferences, Unicode favorites, atomic persistence and safe English fallback')
             store=LinkStateStore(str(state),callsign,local_module,None,hosts,logs.append)
             assert req('/api/command',{'action':'link','target':'XLX002A'})[0]==202 and store.desired is None
-            now=time.monotonic(); web.process(store,None,now); store.flush(now)
+            now=monotonic(); web.process(store,None,now); store.flush(now)
             assert store.desired=='XLX002A' and json.loads(state.read_text())['desired']=='XLX002A'
             assert req('/api/command',{'action':'unlink'})[0]==202
-            web.process(store,None,time.monotonic()); store.flush(time.monotonic())
+            web.process(store,None,monotonic()); store.flush(monotonic())
             assert store.desired is None
             checks.append('Web link/unlink queued; offline intent saved by gateway, not HTTP thread')
             sent=[]; resolver=AsyncIPv4Resolver()
             s=WebSession(web,bank,callsign,sent.append,logs.append,hosts,store,resolver,False,False,local_module)
-            s.start(time.monotonic()); web.publish(store,s,time.monotonic(),True)
-            s.feed(test_header(callsign,'       E')+frame(0x11,SILENCE+SYNC),time.monotonic())
+            s.start(monotonic()); web.publish(store,s,monotonic(),True)
+            s.feed(test_header(callsign,'       E')+frame(0x11,SILENCE+SYNC),monotonic())
             assert req('/api/command',{'action':'link','target':'REF030C'})[0]==202
-            web.process(store,s,time.monotonic()); assert store.desired is None and web.commands.qsize()==1
-            now=time.monotonic(); s.feed(EOT,now)
+            web.process(store,s,monotonic()); assert store.desired is None and web.commands.qsize()==1
+            now=monotonic(); s.feed(EOT,now)
             for i in range(1000):
                 s.tick(now+i*.02)
                 if not s.queued and not s.playing: break
             assert sent==[make_header(callsign,local_module),frame(0x11,SILENCE+SYNC),EOT]
-            web.process(store,s,time.monotonic()); assert store.desired=='REF030C'
-            s.shutdown(time.monotonic())
+            web.process(store,s,monotonic()); assert store.desired=='REF030C'
+            s.shutdown(monotonic())
             checks.append('Web changes defer during PTT and Echo; no change to verified local audio bytes')
             req('/api/settings',{'voice_mode':'off'}); sent.clear()
-            s.say('notlinked',None,time.monotonic()); assert not s.queued and not sent
+            s.say('notlinked',None,monotonic()); assert not s.queued and not sent
             req('/api/settings',{'voice_mode':'short','voice_language':language})
-            s.say('linked','XLX002A',time.monotonic()); packets,tokens=web_announcement(bank,language,'linked','XLX002A','short',callsign,local_module)
+            s.say('linked','XLX002A',monotonic()); packets,tokens=web_announcement(bank,language,'linked','XLX002A','short',callsign,local_module)
             assert tokens==['linked'] and s.queued[0]==packets
             s.stop_audio()
             req('/api/settings',{'voice_mode':'full'})
-            s.say('linked','XLX002A',time.monotonic()); assert s.queued[0]==announcement(bank,'linked','XLX002A',callsign,local_module)[0]
+            s.say('linked','XLX002A',monotonic()); assert s.queued[0]==announcement(bank,'linked','XLX002A',callsign,local_module)[0]
             s.stop_audio()
             checks.append('Full, short and muted announcements; full English remains byte identical')
             # Synthetic fixture only: verifies Chinese token order, never claims Chinese audio.
@@ -114,19 +115,19 @@ def web_self_test(bank, callsign, local_module, audio_dir, language):
             assert tokens==['linked','XLX','0','0','2','A']; validate(packets)
             web.banks['zh_CN']=zh; req('/api/settings',{'voice_language':'zh_CN'})
             assert req('/api/status')[1]['effective_voice']=='zh_CN'
-            s.say('linked','XLX002A',time.monotonic()); assert s.queued[0]==packets
+            s.say('linked','XLX002A',monotonic()); assert s.queued[0]==packets
             s.stop_audio(); del web.banks['zh_CN']
             assert web.voice()[0]==fallback_lang
             checks.append('Chinese token assembly and dynamic language selection using synthetic fixture only')
             web.record('Network RX start: W1AW via XLX002A'); web.record('Example log')
             data=req('/api/status')[1]; assert data['heard'][0]['callsign']=='W1AW' and data['logs'][-1]['message']=='Example log'
             assert data['bluetooth'] and not data['tx_allowed']
-            web.publish(store,None,time.monotonic(),True); assert not req('/api/status')[1]['bluetooth']
+            web.publish(store,None,monotonic(),True); assert not req('/api/status')[1]['bluetooth']
             checks.append('Actual status snapshots, bounded logs, Last Heard and disconnected state')
             for i in range(8): assert req('/api/command',{'action':'unlink'})[0]==202
             assert req('/api/command',{'action':'unlink'})[0]==400
             while not web.commands.empty(): web.commands.get_nowait()
-            web.commands.put((time.monotonic()-1,'unlink',None)); web.process(store,None,time.monotonic())
+            web.commands.put((monotonic()-1,'unlink',None)); web.process(store,None,monotonic())
             assert store.desired=='REF030C'
             checks.append('Bounded queue and stale command expiration')
             broken=WebControl(hosts,banks,'en_US',base/'missing'/'settings.json',callsign,logs.append)

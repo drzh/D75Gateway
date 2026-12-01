@@ -12,6 +12,16 @@ import time
 
 
 IS_WINDOWS = os.name == 'nt'
+# CPython <= 3.12 on Windows uses a coarse GetTickCount64 monotonic clock.
+# All gateway deadlines must share the same high-resolution clock domain.
+monotonic = time.perf_counter if IS_WINDOWS else time.monotonic
+
+
+def next_voice_due(previous_due, now, interval):
+    """Correct small scheduling slips on Windows without sending bursts."""
+    if not IS_WINDOWS:
+        return now + interval
+    return max(previous_due + interval, now + interval * 0.9)
 
 
 def require_rfcomm():
@@ -95,14 +105,15 @@ def sync_parent(path):
 
 def wait_readable(sockets, timeout):
     """Return readable sockets, never mix Winsock providers in select()."""
-    if not IS_WINDOWS or len(sockets) <= 1:
+    if not IS_WINDOWS:
         return select.select(sockets, [], [], timeout)[0]
-    deadline = time.monotonic() + max(0.0, timeout)
+    deadline = monotonic() + max(0.0, timeout)
     while True:
         ready = [s for s in sockets if select.select([s], [], [], 0)[0]]
-        remaining = deadline - time.monotonic()
+        remaining = deadline - monotonic()
         if ready or remaining <= 0:
             return ready
-        # Block on the radio for at most 5 ms, then recheck both providers.
-        # The existing session clock still governs 20 ms voice pacing.
-        select.select([sockets[0]], [], [], min(0.005, remaining))
+        # The packaged Python (3.12) has a high-resolution Windows sleep.
+        # Avoid provider-specific blocking select() timeout quantization.
+        # Poll all providers, including a single Bluetooth socket.
+        time.sleep(min(0.001, remaining))

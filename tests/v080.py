@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
+from d75gateway.platform_io import monotonic
 from d75gateway.audio import VoiceBank, web_announcement
 from d75gateway.platform_io import exclusive_file_lock
 from d75gateway.host_update import HostCatalog, HostUpdater, refresh_hosts, parse_table
@@ -101,11 +102,11 @@ class HostTests(unittest.TestCase):
             started.set(); self.assertTrue(release.wait(3)); return self.upstream[name]
         u = HostUpdater(self.path,'auto',0,lambda x:None,fetch)
         self.assertTrue(u.request()); self.assertTrue(started.wait(1)); self.assertFalse(u.request())
-        u.tick(catalog,time.monotonic()); self.assertEqual(catalog.snapshot(),old)
-        release.set(); end=time.monotonic()+4
-        while u.running and time.monotonic()<end: time.sleep(.01)
+        u.tick(catalog,monotonic()); self.assertEqual(catalog.snapshot(),old)
+        release.set(); end=monotonic()+4
+        while u.running and monotonic()<end: time.sleep(.01)
         self.assertFalse(u.running); self.assertIsNone(u.status()['error'])
-        u.tick(catalog,time.monotonic(),['REF030'])
+        u.tick(catalog,monotonic(),['REF030'])
         self.assertIn('REF001',catalog); self.assertEqual(catalog['REF030'],old['REF030'])
         self.assertNotIn('REF001',old)
         self.assertIsNotNone(u.status()['last'])
@@ -114,11 +115,11 @@ class HostTests(unittest.TestCase):
         self.refresh(); catalog=HostCatalog(load_multi_hosts(self.path)); old=catalog.snapshot()
         def fetch(name): raise OSError('offline')
         u=HostUpdater(self.path,'auto',24,lambda x:None,fetch)
-        self.assertTrue(u.request()); end=time.monotonic()+3
-        while u.status()['running'] and time.monotonic()<end: time.sleep(.01)
+        self.assertTrue(u.request()); end=monotonic()+3
+        while u.status()['running'] and monotonic()<end: time.sleep(.01)
         self.assertEqual(u.status()['error'],'offline')
-        u.tick(catalog,time.monotonic()); self.assertEqual(catalog.snapshot(),old)
-        self.assertGreater(u.next_at,time.monotonic()+3500)
+        u.tick(catalog,monotonic()); self.assertEqual(catalog.snapshot(),old)
+        self.assertGreater(u.next_at,monotonic()+3500)
 
 
 class VoiceTests(unittest.TestCase):
@@ -191,18 +192,18 @@ class WebNewTests(unittest.TestCase):
             store=LinkStateStore(None,'N0CALL','C',None,hosts,logs.append)
             sent=[]; s=WebSession(web,en,'N0CALL',sent.append,logs.append,hosts,store,AsyncIPv4Resolver(),False,False,'C')
             try:
-                s.start(time.monotonic()); web.publish(store,s,time.monotonic(),True)
+                s.start(monotonic()); web.publish(store,s,monotonic(),True)
                 web.enqueue({'action':'preview','voice_language':'zh_CN','voice_mode':'full'})
-                s.receiving=True; web.process(store,s,time.monotonic()); self.assertFalse(s.queued)
-                s.receiving=False; web.process(store,s,time.monotonic())
+                s.receiving=True; web.process(store,s,monotonic()); self.assertFalse(s.queued)
+                s.receiving=False; web.process(store,s,monotonic())
                 expected=web_announcement(zh,'zh_CN','notlinked',None,'full','N0CALL','C')[0]
                 self.assertEqual(s.queued[0],expected); self.assertIsNone(store.desired)
                 self.assertEqual(web.settings['voice_language'],'en_US'); self.assertIsNone(s.link.sock)
                 s.stop_audio()
-                web.publish(store,None,time.monotonic(),True)
+                web.publish(store,None,monotonic(),True)
                 with self.assertRaises(ValueError): web.enqueue({'action':'preview','voice_language':'zh_CN','voice_mode':'full'})
                 with self.assertRaises(ValueError): web.enqueue({'action':'preview','voice_language':'zh_CN','voice_mode':'off'})
-            finally: s.shutdown(time.monotonic())
+            finally: s.shutdown(monotonic())
 
     def test_authenticated_update_and_head(self):
         with tempfile.TemporaryDirectory() as d:

@@ -3,6 +3,7 @@
 import re
 
 from d75gateway.audio import announcement
+from d75gateway.platform_io import next_voice_due
 from d75gateway.mmdvm import EOT, FrameParser, HEADER_GAP, LOST, VOICE_INTERVAL, crc16, make_header, validate
 
 
@@ -146,7 +147,8 @@ class Session:
             self.playing = None
             self.log('Local playback finished')
         else:
-            self.next_at = now + (HEADER_GAP if self.index == 1 else VOICE_INTERVAL)
+            self.next_at = (now + HEADER_GAP if self.index == 1 else
+                            next_voice_due(self.next_at, now, VOICE_INTERVAL))
 
     def timeout(self, now):
         due = [now + 0.2]
