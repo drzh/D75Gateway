@@ -1,10 +1,10 @@
 # D75Gateway
 
-**Version 0.8.1** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
+**Version 0.8.2** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
 
 A lightweight D-STAR Bluetooth gateway for the Kenwood TH-D75. It runs on Linux with Python 3.7+ and a Bluetooth controller supporting classic RFCOMM. The core gateway uses only the Python standard library.
 
-D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; Windows hardware validation is pending. macOS is not supported.
+D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; The maintainer reports successful native RFCOMM and uninterrupted receive audio with the 0.8.1 timing hotfix. The new 0.8.2 launcher and frozen build require fresh Windows validation. macOS is not supported.
 
 ## Features
 
@@ -17,9 +17,12 @@ D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for
 - Optional Mandarin AMBE generation, compact token spacing, whole-identifier clips and local voice preview.
 - Managed HTTPS reflector host lists, configurable fallback sources, local overrides, background refresh and status reporting.
 
+- Native Windows launcher, optional tray, independent Web setup and lifecycle control, private saved configuration and local rotating logs.
+- Background system monitoring and observed voice-frame and buffer metrics, without changing protocol timing.
+
 ## Native Windows executable
 
-See [native Windows setup and build](docs/windows.md). The Windows CI workflow is designed to produce a standalone `D75Gateway.exe` without requiring WSL or a separately installed Python on the end-user PC. The portable launcher stores private files in `%LOCALAPPDATA%\D75Gateway`. The first launch copies the bundled voice banks and host tables into the writable user directory without replacing existing data. Speech-free operation is still available with `--allow-no-audio` if no bank is present. A Windows Bluetooth Classic adapter remains necessary. The native Windows preview is loopback-only and requires hardware validation.
+See [native Windows setup and build](docs/windows.md). The Windows CI workflow is designed to produce a standalone `D75Gateway.exe` without requiring WSL or a separately installed Python on the end-user PC. The portable launcher stores private files in `%LOCALAPPDATA%\D75Gateway`. The first launch copies the bundled voice banks and host tables into the writable user directory without replacing existing data. Speech-free operation is still available with `--allow-no-audio` if no bank is present. A Windows Bluetooth Classic adapter remains necessary. The native Windows preview is loopback-only. Double-click the executable to open the launcher. On first use, configure the station in the browser, then start the gateway. The dashboard remains accessible while the radio is stopped. See the [launcher guide](docs/windows-launcher.md). The bundled tray libraries do not need separate installation.
 
 ## Quick start
 
@@ -36,7 +39,7 @@ python3 -m d75gateway --help
 python3 -m tests.run_offline
 ```
 
-The v0.8.1 archive includes four default AMBE voice pairs and three host tables with upstream baselines. The gateway seeds missing defaults automatically at startup; no TTS, codec, Pi-Star import or first-run HTTP download is required for the supplied catalog. Existing local data is never replaced by the seed. Validate it with:
+The archive includes four default AMBE voice pairs and three host tables with upstream baselines. The gateway seeds missing defaults automatically at startup; no TTS, codec, Pi-Star import or first-run HTTP download is required for the supplied catalog. Existing local data is never replaced by the seed. Validate it with:
 
 ```bash
 python3 -m d75gateway.resource_setup --check
@@ -72,7 +75,17 @@ The initial reflector must resolve from the seeded/local host catalog or a succe
 
 For Windows WSL setup, see [WSL installation](docs/wsl.md).
 
-### Web dashboard
+### Managed Web setup (optional)
+
+The same Web configuration and lifecycle manager runs without a desktop GUI on Linux and WSL:
+
+```bash
+python3 -m d75gateway --web-ui --data-dir "$HOME/.local/share/d75gateway"
+```
+
+Use a private writable directory and sufficient Bluetooth permissions. Open the printed loopback URL, enter the access token from the printed file path, and configure your station. The new directory is seeded with defaults; copy existing private configuration or resources deliberately if migrating. See [configuration](docs/configuration.md) and [monitoring](docs/monitoring.md). Existing CLI workflows are unchanged.
+
+### Direct CLI Web dashboard
 
 Create a private access token before starting the gateway:
 
@@ -101,7 +114,7 @@ Network mode records completed accepted RX/TX streams and reflector link events 
 
 ## Voice banks
 
-The default gateway voice uses existing English AMBE assets. A missing or invalid optional Mandarin bank falls back to English. The v0.8 voice generation tool supports trimming outer silence and pre-generating favorite reflector identifiers. Existing voice banks remain compatible; there is no need to regenerate v0.8 banks when upgrading to v0.8.1. See [voice bank generation](docs/voice.md).
+The default gateway voice uses existing English AMBE assets. A missing or invalid optional Mandarin bank falls back to English. The v0.8 voice generation tool supports trimming outer silence and pre-generating favorite reflector identifiers. Existing voice banks remain compatible; there is no need to regenerate v0.8 banks when upgrading to v0.8.2. See [voice bank generation](docs/voice.md).
 
 ## Managed host lists
 

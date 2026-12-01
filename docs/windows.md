@@ -1,8 +1,8 @@
 # Native Windows preview (Windows 10/11, x64)
 
-D75Gateway 0.8.1 retains the experimental native Windows backend and a build recipe for a portable `D75Gateway.exe`. It uses the Windows Bluetooth Classic stack through CPython's Winsock RFCOMM support. WSL, usbipd-win, BlueZ, a virtual COM port, PyBluez and an installed Python interpreter are not required by the packaged executable. The build itself uses Python 3.12 and PyInstaller on a Windows build machine.
+D75Gateway 0.8.2 retains the experimental native Windows backend and a build recipe for a portable `D75Gateway.exe`. It uses the Windows Bluetooth Classic stack through CPython's Winsock RFCOMM support. WSL, usbipd-win, BlueZ, a virtual COM port, PyBluez and an installed Python interpreter are not required by the packaged executable. The build itself uses Python 3.12 and PyInstaller on a Windows build machine.
 
-**Status:** The source and Linux offline regressions have been checked. The Windows build recipe and hardware compatibility are not certified until the Windows CI job and physical TH-D75 tests pass. Windows ARM64, BLE-only adapters and macOS are not covered.
+**Status:** The maintainer reports that the 0.8.1 native connection and timing hotfix passed physical tests. The 0.8.2 source and Linux offline regressions have been checked. The Windows build recipe and hardware compatibility are not certified until the Windows CI job and physical TH-D75 tests pass. Windows ARM64, BLE-only adapters and macOS are not covered.
 
 ## Obtain the executable
 
@@ -21,8 +21,8 @@ The execution-policy option is scoped to that PowerShell process; the script doe
 
 1. Stop the existing Linux/WSL gateway or other software using the radio. If the Bluetooth adapter is currently attached to WSL, return it to Windows with `usbipd detach --busid YOUR_BUSID`. This one-time migration command is not required for native operation.
 2. In Windows Settings, open Bluetooth & devices and pair the TH-D75. Make sure its Bluetooth Classic capability is available, and put the radio into Bluetooth Reflector Terminal Mode. No outgoing virtual COM port is required.
-3. Double-click `D75Gateway.exe`. Enter your own licensed amateur radio callsign, Bluetooth MAC address (six colon-separated hex bytes) and optional startup reflector. Network transmission is disabled unless explicitly enabled. The program remembers these choices in the current user's data folder.
-4. Open `http://127.0.0.1:8765` in your browser and enter the private access token shown in the console. The preview deliberately limits native Windows Web access to loopback. The token is a local secret; do not share screenshots containing it. Leave the console open; press Ctrl+C for graceful shutdown.
+3. Double-click `D75Gateway.exe`. The native launcher starts a private local Web server. First launch opens the setup page in the default browser; select a cached paired radio or enter its Bluetooth address, your authorized callsign, and an optional startup reflector. Network TX is off until explicitly enabled. Save, then start the gateway.
+4. Open Dashboard in the launcher at any time, including when the radio is stopped. Its short-lived login ticket is exchanged for a session token. Use Copy token and enter it manually if automatic login fails. Stop releases the radio while retaining management access. Closing the window hides it when the tray is available; use Exit to shut down the application. See [launcher](windows-launcher.md) and [configuration](configuration.md).
 
 First launch copies the bundled voice pairs and host tables into the writable user folder. Existing files are preserved. No TTS tools, codec or initial host download is needed for a listed reflector. If a voice pack is missing, speech-free operation remains supported. Listen-only is recommended for initial testing.
 
@@ -39,6 +39,8 @@ D75Gateway/
   web.json             # dashboard settings
   web.token            # private access token
   history.sqlite3      # local QSO and link metadata
+  gateway.log          # rotating private log
+  launcher.lock        # single-instance coordination
 ```
 
 Install missing default resources by starting the executable or running `D75Gateway.exe --resources --install-defaults`. If migrating from Linux/WSL, stop both gateways and copy the contents of the previous `d75gateway/resources/audio/` and `d75gateway/resources/hosts/` into the corresponding Windows folders. Include custom host override and upstream metadata files. Do not publish mutable local resources, history, local configurations or tokens. Voice pairs generated for RC1/RC2 can be reused without re-encoding. Windows uses inherited user-profile ACLs, not POSIX chmod. Keep the data directory in your own private profile, not on a shared drive. Restart the app after adding voice packs.
@@ -50,6 +52,9 @@ The launcher does not install services, drivers, firewall rules or scheduled tas
 ```powershell
 .\D75Gateway.exe --version
 .\D75Gateway.exe --setup
+.\D75Gateway.exe --console
+.\D75Gateway.exe --console-setup
+.\D75Gateway.exe --gui-check
 .\D75Gateway.exe --bluetooth-check
 .\D75Gateway.exe --bluetooth-check 00:11:22:33:44:55
 .\D75Gateway.exe --hosts --missing-only
@@ -66,15 +71,15 @@ All normal gateway CLI options are also accepted, e.g. an independent local Echo
 .\D75Gateway.exe --callsign N0CALL --address 00:11:22:33:44:55 --allow-no-audio --run
 ```
 
-Use your real callsign/address when testing. For an explicit persistent startup target, use the documented `--force-reflector` along with `--state-file` and `--reflector`; the launcher normally honors saved link intent, including explicit unlink. `--setup` changes launcher defaults, not previously saved intent. For a corrupt launcher configuration, back up and remove only `config.local.json` to re-enter the setup wizard. A corrupt or non-private token should be replaced deliberately, not silently overwritten.
+Use your real callsign/address when testing. For an explicit persistent startup target, use the documented `--force-reflector` along with `--state-file` and `--reflector`; the launcher normally honors saved link intent, including explicit unlink. `--setup` opens the GUI and Settings without automatically starting the radio. `--console` and `--console-setup` preserve the older console workflow. Saved link intent is used only when Restore last link is enabled. For a corrupt launcher configuration, back up and remove only `config.local.json` to re-enter the setup wizard. A corrupt or non-private token should be replaced deliberately, not silently overwritten.
 
-The executable includes the interpreter, standard library, dashboard assets and default resources. PyInstaller one-file mode extracts its own runtime to a temporary directory during startup. Mutable settings and host updates remain in the separate user data directory. TTS/FFmpeg/xombe are optional development tools for creating speech packs, not part of the executable. The `--voice-preview` subcommand can play an already prepared D-STAR sample without encoding tools.
+The executable includes the interpreter, standard library, Tcl/Tk, tray dependencies, dashboard assets and default resources. PyInstaller one-file mode extracts its own runtime to a temporary directory during startup. Mutable settings and host updates remain in the separate user data directory. TTS/FFmpeg/xombe are optional development tools for creating speech packs, not part of the executable. The `--voice-preview` subcommand can play an already prepared D-STAR sample without encoding tools.
 
 ## Implementation and testing
 
 - Native CPython `socket.AF_BLUETOOTH` / `socket.BTPROTO_RFCOMM`, remote channel 2, no external Bluetooth bridge.
 - Named Windows kernel mutex for radio ownership, CRT file lock for host refresh; Linux retains its existing abstract socket and `flock` mechanisms.
-- Winsock `select()` cannot mix sockets from different service providers. Poll each provider independently with a bounded radio wait, retaining monotonic 50 ms header / 20 ms voice scheduling. Actual Windows scheduling and audio quality require physical measurement; no catch-up bursts are introduced.
+- Winsock `select()` cannot mix sockets from different service providers. Poll each provider independently with a bounded radio wait, using the validated high-resolution `perf_counter()` Windows timing hotfix and retaining the 50 ms header / nominal 20 ms voice scheduling. Actual Windows scheduling and audio quality require physical measurement; no catch-up bursts are introduced.
 - State and dashboard settings use same-directory atomic replacement and file flush. The additional POSIX directory fsync is omitted on Windows; power-loss metadata durability is not asserted there.
 - Optional speech-free startup is explicit (`--allow-no-audio`); never transmit synthetic test frames as status audio. Existing valid voice banks still work.
 

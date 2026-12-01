@@ -12,7 +12,7 @@ import threading
 import time
 
 from d75gateway import __version__
-from d75gateway.audio import VOICE_LANGS
+from d75gateway.audio import VOICE_LANGS, migrate_voice
 from d75gateway.hosts import ALL_RE
 from d75gateway.platform_io import sync_parent, monotonic
 
@@ -53,12 +53,24 @@ class WebControl:
         self.started, self.next_snapshot = monotonic(), 0
         self.settings = dict(schema=1, callsign=callsign, ui_language=ui_language,
                              voice_language=language, voice_mode='full', favorites=[])
+        self.metrics = None
+        self.monitor = None
         self.saved = None
         if self.path:
             try:
                 with self.path.open(encoding='utf-8') as f: raw = f.read(65537)
                 if len(raw) > 65536: raise ValueError('settings too large')
-                self.settings = self.validate_settings(json.loads(raw)); self.saved = True
+                loaded = json.loads(raw)
+                if isinstance(loaded, dict) and loaded.get('voice_language') == 'zh_CN':
+                    loaded['voice_language'] = migrate_voice('zh_CN', self.banks)
+                    self.settings = self.validate_settings(loaded)
+                    try:
+                        web_atomic_json(self.path, self.settings)
+                        self.saved = True
+                    except OSError:
+                        self.saved = False
+                else:
+                    self.settings = self.validate_settings(loaded); self.saved = True
             except FileNotFoundError:
                 pass
             except (OSError, ValueError, TypeError) as exc:
@@ -133,7 +145,8 @@ class WebControl:
                     tx_allowed=bool(s and s.enable_tx and s.link.state=='rw'),
                     activity=('tx' if s and s.tx_id is not None else 'rx' if s and s.rx_id is not None else
                               'local' if s and (s.receiving or s.playing or s.queued) else 'idle'),
-                    state_dirty=store.dirty, uptime=int(now-self.started))
+                    state_dirty=store.dirty, uptime=int(now-self.started),
+                    network_metrics=self.metrics.snapshot(now, len(s.rx_buf) if s else 0) if self.metrics else {})
         with self.lock:
             self.snapshot = info
 
@@ -144,6 +157,7 @@ class WebControl:
         return dict(data, callsign=self.callsign, settings=self.settings, settings_saved=self.saved,
                     effective_voice=self.voice()[0], available_voices=sorted(self.banks),
                     pending=self.commands.qsize(), version=__version__,
+                    system=self.monitor.status() if self.monitor else {},
                     history=self.history.status() if self.history else dict(enabled=False, available=False, error=self.history_error),
                     host_update=self.updater.status() if self.updater else dict(enabled=False),
                     host_count=len(names),

@@ -17,3 +17,7 @@ The optional Windows build embeds the CPython runtime and uses PyInstaller. Thes
 ## Default resource provenance (v0.8.1)
 
 The maintainer supplied `audio.zip` and `hosts.zip` and requested their inclusion in this repository. The four AMBE/INDX voice pairs and the three active host tables and three upstream reference tables are preserved verbatim under `d75gateway/resources/defaults/`. No lock, previous backup or refresh-state file is included. The earlier English voice banks were obtained from an ircDDBGateway/Pi-Star installation; the Mandarin banks were generated using the Edge TTS / xombe workflow. The supplied refresh metadata identifies the Pi-Star HTTPS host-list endpoint. See `docs/resources.md` for counts and known limitations. No independent asset license or permission grant was supplied. The inclusion request is not evidence of permission to redistribute third-party assets; review the relevant copyright, TTS terms, codec and host-list redistribution terms before making this archive or a binary containing its assets publicly available.
+
+## Windows launcher dependencies (v0.8.2)
+
+The Windows executable uses Python Tkinter with Tcl/Tk, and bundles pystray and Pillow for optional tray support. The build collects available dependency license files, including six where installed. Review the generated notices and applicable redistribution terms before distribution. No new mandatory third-party package is required by the gateway core.

@@ -62,7 +62,12 @@ def announcement(bank, event, reflector, callsign, local_module="C"):
     return frames, tokens
 
 
-VOICE_LANGS = ('en_US', 'en_GB', 'zh_CN', 'zh_CN_female', 'zh_CN_male')
+VOICE_LANGS = ('en_US', 'en_GB', 'zh_CN_female', 'zh_CN_male')
+
+def migrate_voice(language, banks):
+    if language == 'zh_CN':
+        return next((name for name in ('zh_CN_female', 'zh_CN_male', 'en_US', 'en_GB') if name in banks), 'zh_CN_female')
+    return language
 
 
 def check_bank(bank, chinese=False):

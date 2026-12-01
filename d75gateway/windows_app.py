@@ -1,4 +1,4 @@
-"""Native Windows console launcher for a frozen or source installation."""
+"""Native Windows entry point; graphical launcher by default, CLI preserved."""
 import json
 import os
 import re
@@ -18,8 +18,11 @@ MAC = re.compile(r'(?:[0-9A-F]{2}:){5}[0-9A-F]{2}')
 
 
 def validate_config(config):
-    if not isinstance(config, dict) or set(config) != {'callsign', 'address', 'reflector', 'enable_tx'}:
+    if not isinstance(config, dict):
         raise ValueError('Invalid launcher configuration')
+    if set(config) != {'callsign', 'address', 'reflector', 'enable_tx'}:
+        from d75gateway.config import validate
+        return validate(config)
     if not all(isinstance(config[k], str) for k in ('callsign', 'address', 'reflector')):
         raise ValueError('Invalid configuration text')
     callsign = config['callsign'].strip().upper()
@@ -75,6 +78,9 @@ def create_token(path):
 
 
 def gateway_args(data, cfg):
+    if 'auto_connect' in cfg:
+        from d75gateway.config import arguments
+        return arguments(data, cfg)
     args = ['--callsign', cfg['callsign'], '--address', cfg['address'],
             '--data-dir', str(data), '--allow-no-audio', '--network', '--run',
             '--web', '--web-bind', '127.0.0.1', '--web-port', '8765',
@@ -122,7 +128,7 @@ def interactive(setup=False):
     path = data / 'config.local.json'
     cfg = load_config(path)
     if cfg is None or setup:
-        cfg = prompt_config(cfg)
+        cfg = dict(cfg or {}, **prompt_config(cfg))
         web_atomic_json(path, cfg)
     token = create_token(data / 'web.token')
     print('\nD75Gateway {} (native Windows preview)'.format(__version__), flush=True)
@@ -136,10 +142,37 @@ def interactive(setup=False):
 
 def main():
     args = sys.argv[1:]
-    interactive_run = not args or args == ['--setup']
+    interactive_run = args in (['--console'], ['--console-setup'])
     try:
+        if not args or args == ['--setup']:
+            if not IS_WINDOWS:
+                raise RuntimeError('Use python -m d75gateway --web-ui on Linux')
+            from d75gateway.launcher.windows_gui import run_gui
+            code = run_gui(setup=bool(args))
+            if code:
+                raise SystemExit(code)
+            return
         if interactive_run:
-            return interactive(bool(args))
+            return interactive(args == ['--console-setup'])
+        if args == ['--gui-check']:
+            import tkinter as tk
+            import PIL
+            import pystray
+            print('Tk/Tcl version: ' + str(tk.Tcl().eval('info patchlevel')))
+            print('Bundled Windows tray dependencies available')
+            from d75gateway.bluetooth_devices import paired_devices
+            from d75gateway.monitoring import windows_values
+            # CI machines need not have a Bluetooth adapter. Check ABI and DLL
+            # availability while treating a genuine device query error as diagnostic.
+            try:
+                print('Paired Classic devices: {}'.format(len(paired_devices())))
+            except OSError as exc:
+                print('Bluetooth device query unavailable: {}'.format(exc))
+            cpu, sample = windows_values()
+            if cpu is None or 'process_memory' not in sample or 'memory_total' not in sample:
+                raise RuntimeError('Windows monitoring APIs unavailable')
+            print('Windows monitoring APIs available')
+            return
         if args == ['--version']:
             print(__version__)
             return

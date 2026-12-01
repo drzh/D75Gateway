@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.2 — Managed desktop launcher and monitoring
+
+- Add a Tk Windows launcher with Start/Stop, browser setup, status, live logs and optional system tray. The shared loopback management listener remains available while the radio is stopped or unavailable. Keep the console and direct CLI entry points.
+- Add validated station configuration, legacy configuration migration, local one-use browser login tickets, paired device enumeration on Windows, and configuration import/export with TX disabled on import/export. Preserve private runtime resources and history.
+- Reorganize the bilingual dashboard into Overview, Last Heard, History, Hosts, System and Settings. Add background CPU/memory/uptime/disk monitoring and observed frame, buffer and scheduling diagnostics. Unsupported metrics are unavailable, not guessed.
+- Merge the maintainer-validated Windows high-resolution timing fix. Retain nominal 20 ms voice frames and no catch-up bursts. Remove the generic Mandarin selection and migrate it to an explicit installed voice; retain both Mandarin banks and English banks.
+- Extend Windows build and CI recipes to include Tk/tray resources and smoke checks. Add management regression tests. Windows frozen execution, actual GUI/tray interaction and hardware regression require validation. OS-login startup and automatic software update checking are deferred.
+
 ## 0.8.1 — Bundled defaults and persistent QSO history
 
 - Bundle four maintainer-supplied voice pairs and three initial host tables with upstream baselines. Seed only missing assets into writable runtime directories; never replace existing local overrides or voice pairs. Exclude runtime locks, refresh status and backups. Include the defaults in wheels and the Windows one-file build.

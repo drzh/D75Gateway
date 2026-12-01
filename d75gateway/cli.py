@@ -10,6 +10,7 @@ import argparse
 import logging
 import re
 import subprocess
+import sys
 
 from d75gateway.audio import VoiceBank
 from d75gateway.hosts import ALL_RE
@@ -26,8 +27,12 @@ from d75gateway.selftests.web import web_self_test
 from d75gateway.web.control import UI_LANGS
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None, managed=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if managed is None and argv[:1] == ['--web-ui']:
+        from d75gateway.managed_app import headless
+        return headless(argv[1:])
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Use --web-ui as the first argument for managed Web setup without a radio connection.")
     parser.add_argument('--callsign', required=True)
     parser.add_argument('--address', help='Bluetooth MAC address')
     parser.add_argument('--data-dir', type=Path, default=DEFAULT_DATA_DIR, help='Private runtime assets directory (default: package resources/ on Linux, LOCALAPPDATA/D75Gateway on Windows)')
@@ -64,7 +69,8 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--self-test', action='store_true')
     mode.add_argument('--run', action='store_true')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    args.managed = managed
     default_audio = args.audio_dir is None
     args.audio_dir = args.audio_dir or str(args.data_dir / 'audio')
     external_hosts = args.external_hosts = args.hosts_dir is not None
@@ -139,4 +145,6 @@ def main():
                 logging.warning('DEMO MODE: all reflector link announcements are simulated!')
             run_radio(args, bank)
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
+        if managed:
+            raise
         parser.exit(1, 'ERROR: {}\n'.format(exc))

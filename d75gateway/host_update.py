@@ -231,6 +231,8 @@ class HostUpdater:
         self.sources = normalize_sources(sources)
         self.lock = threading.Lock()
         self.running = False
+        self.closed = False
+        self.worker = None
         self.next_at = monotonic() if initial_refresh and hours else (monotonic() + hours * 3600 if hours else float('inf'))
         previous = read_refresh_status(directory)
         self.result = None
@@ -254,12 +256,23 @@ class HostUpdater:
 
     def request(self):
         with self.lock:
-            if self.running or self.result is not None:
+            if self.closed or self.running or self.result is not None:
                 return False
             self.running = True
             self.error = None
-        threading.Thread(target=self._work, daemon=True, name='host-update').start()
+            self.worker = threading.Thread(target=self._work, daemon=True, name='host-update')
+            self.worker.start()
         return True
+
+    def close(self):
+        # An in-flight bounded HTTP refresh may finish its atomic disk writes.
+        # Do not launch another refresh or publish to a retired session.
+        with self.lock:
+            self.closed = True
+            self.result = None
+            worker = self.worker
+        if worker:
+            worker.join()
 
     def _work(self):
         try:

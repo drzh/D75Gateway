@@ -1,7 +1,7 @@
 # Repository instructions for coding assistants
 
 - Read `docs/architecture.md` and `docs/testing.md` before changes.
-- Runtime targets: Linux/Pi-Star Bullseye ARM32, Python 3.7+, and experimental Windows x64 with CPython 3.12; standard library only at runtime. PyInstaller is a Windows build-time tool.
+- Runtime targets: Linux/Pi-Star Bullseye ARM32, Python 3.7+, and experimental Windows x64 with CPython 3.12; standard library only for the gateway core. Optional Windows tray dependencies are bundled into the executable; PyInstaller is a build-time tool.
 - Preserve RFCOMM channel 2, 50 ms header gap and 20 ms voice scheduling; do not introduce catch-up bursts.
 - Keep Bluetooth/UDP ownership in the runner thread. Web operations go through bounded command queue; do not block radio event loop with DNS or fsync during streams.
 - Never report success before valid server acknowledgement; preserve desired vs confirmed state, explicit unlink, refused-state handling, and listen-only/OKRO gates.
@@ -22,3 +22,5 @@
 - Keep the Windows transport layer separate from protocol/session logic. Never mix Windows Winsock service providers in a single select call. Keep the Windows dashboard loopback-only during this preview. Test the actual Windows binary and physical radio before claiming native Windows support is stable.
 
 - QSO history is local metadata only; no AMBE or slow-data bytes, no external callsign lookup by default. Keep database I/O, pruning, searches and exports off the radio thread; bound queues and exports, handle errors without stopping the gateway, and preserve authentication.
+
+- Keep the managed Web listener independent of the radio worker. Validate configuration, require explicit TX opt-in, serialize Start/Stop and release ownership before reporting stopped. Keep metrics sampling and file logging off the radio loop. Never substitute an estimated sequence gap for measured end-to-end packet loss. Preserve the validated high-resolution Windows timing fix.

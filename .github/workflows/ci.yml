@@ -15,3 +15,4 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: python -m tests.run_offline
       - run: node --check d75gateway/web/assets/dashboard.js
+      - run: node --check d75gateway/web/assets/management.js

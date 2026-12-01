@@ -54,3 +54,9 @@ Thumbs.db
 # Native Windows build artifacts
 *.exe
 *.spec
+
+# Private configuration and state repair backups
+state.json.*.bak
+launcher.lock
+
+gateway.log.*

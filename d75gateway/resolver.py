@@ -14,6 +14,7 @@ class AsyncIPv4Resolver:
         self.lookup = lookup or self._lookup
         self.cv = threading.Condition()
         self.pending, self.result = None, None
+        self.closed = False
         threading.Thread(target=self._worker, name='d75-dns', daemon=True).start()
 
     @staticmethod
@@ -37,11 +38,19 @@ class AsyncIPv4Resolver:
                 return ip, error
             return None
 
+    def close(self):
+        with self.cv:
+            self.closed = True
+            self.pending = self.result = None
+            self.cv.notify_all()
+
     def _worker(self):
         while True:
             with self.cv:
-                while self.pending is None:
+                while self.pending is None and not self.closed:
                     self.cv.wait()
+                if self.closed:
+                    return
                 token, host = self.pending
                 self.pending = None
             try:
@@ -51,4 +60,6 @@ class AsyncIPv4Resolver:
             except (OSError, ValueError, IndexError, TypeError) as exc:
                 result = (token, None, str(exc))
             with self.cv:
+                if self.closed:
+                    return
                 self.result = result

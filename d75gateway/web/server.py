@@ -66,10 +66,20 @@ def serve_web(control, bind, port, token):
             parsed = urlsplit(self.path)
             if parsed.path=='/': self.reply(200,WEB_HTML,True); return
             if parsed.path not in ('/api/status','/api/hosts','/api/history','/api/history/last-heard',
-                                   '/api/history/stats','/api/history/links','/api/history/export'):
+                                   '/api/history/stats','/api/history/links','/api/history/export',
+                                   '/api/config','/api/devices'):
                 self.reply(404,dict(error='not found')); return
             if not self.authorized(): return
             if parsed.path=='/api/status': self.reply(200,control.status()); return
+            if parsed.path in ('/api/config', '/api/devices'):
+                method = getattr(control, 'configuration' if parsed.path == '/api/config' else 'devices', None)
+                if method is None:
+                    self.reply(404, dict(error='Managed launcher is not enabled')); return
+                try:
+                    self.reply(200, method())
+                except (OSError, ValueError, RuntimeError) as exc:
+                    self.reply(503, dict(error=str(exc)[:300]))
+                return
             if parsed.path.startswith('/api/history'):
                 self.history_request(parsed); return
             q = parse_qs(parsed.query).get('q',[''])[0].upper()[:6]
@@ -109,20 +119,41 @@ def serve_web(control, bind, port, token):
             except (OSError, sqlite3.Error):
                 self.reply(503, dict(error='History storage is unavailable; retry later'))
         def do_POST(self):
-            if self.path not in ('/api/command','/api/settings'):
+            if self.path not in ('/api/command','/api/settings','/api/config','/api/lifecycle','/api/bootstrap'):
                 self.reply(404,dict(error='not found')); return
-            if not self.authorized(): return
+            bootstrap = self.path == '/api/bootstrap'
+            if bootstrap:
+                # A launch ticket is only valid on the managed loopback listener.
+                # Requiring the exact origin also prevents a cross-origin POST.
+                origin = 'http://127.0.0.1:' + str(self.server.server_port)
+                if (bind != '127.0.0.1' or self.client_address[0] != '127.0.0.1' or
+                    self.headers.get('Host') != origin.split('://', 1)[1] or
+                    self.headers.get('Origin') != origin or not hasattr(control, 'consume_ticket')):
+                    self.reply(403, dict(error='Local launch required')); return
+            elif not self.authorized(): return
             try:
                 if self.headers.get_content_type()!='application/json': raise ValueError('JSON required')
                 n = int(self.headers.get('Content-Length','0'))
                 if not 0 < n <= 32768: raise ValueError('invalid body size')
                 data=json.loads(self.rfile.read(n).decode('utf-8'))
-                if self.path=='/api/settings':
+                if bootstrap:
+                    if (not isinstance(data, dict) or set(data) != {'ticket'} or
+                        not control.consume_ticket(data['ticket'])):
+                        self.reply(401, dict(error='Invalid or expired launch ticket')); return
+                    self.reply(200, dict(token=token))
+                elif self.path in ('/api/config', '/api/lifecycle'):
+                    method = getattr(control, 'save_configuration' if self.path == '/api/config' else 'lifecycle', None)
+                    if method is None:
+                        self.reply(404, dict(error='Managed launcher is not enabled')); return
+                    self.reply(200 if self.path == '/api/config' else 202, method(data))
+                elif self.path=='/api/settings':
                     self.reply(200,control.change_settings(data))
                 else:
                     control.enqueue(data); self.reply(202,dict(queued=True))
             except (ValueError,TypeError,UnicodeError) as exc:
                 self.reply(400,dict(error=str(exc)))
+            except (OSError, RuntimeError) as exc:
+                self.reply(503,dict(error=str(exc)[:300]))
     server=LimitedHTTPServer((bind,port),Handler)
     thread=threading.Thread(target=server.serve_forever,daemon=True); thread.start()
     return server,thread
@@ -144,7 +175,7 @@ def render_dashboard():
     """Inline separately maintained assets without changing the v0.7 HTTP contract."""
     assets = Path(__file__).with_name('assets')
     html = (assets / 'dashboard.html').read_text(encoding='utf-8')
-    for name in ('dashboard.css', 'dashboard.js'):
+    for name in ('dashboard.css', 'dashboard.js', 'management.js'):
         marker = '@@' + name.upper() + '@@'
         if html.count(marker) != 1:
             raise ValueError('Missing or duplicate dashboard asset marker: ' + name)

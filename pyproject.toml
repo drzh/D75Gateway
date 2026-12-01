@@ -4,11 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "d75gateway"
-version = "0.8.1"
+version = "0.8.2"
 description = "D-STAR Bluetooth gateway for the Kenwood TH-D75"
 readme = "README.md"
 requires-python = ">=3.7"
 dependencies = []
+
+[project.optional-dependencies]
+windows-gui = ["pystray==0.19.5; platform_system == 'Windows'", "Pillow==11.3.0; platform_system == 'Windows'"]
 
 [project.urls]
 Homepage = "https://github.com/drzh/D75Gateway"

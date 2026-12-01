@@ -256,6 +256,27 @@ class HistoryStore:
         return dict(windows=result, generated_at=now)
 
 
+class HistoryReader:
+    """Read existing metadata while the managed radio worker is stopped."""
+    _read = HistoryStore._read
+    page = HistoryStore.page
+    stats = HistoryStore.stats
+    last_heard = HistoryStore.last_heard
+
+    def __init__(self, path, retention_days):
+        self.path = Path(path).resolve()
+        self.retention_days = retention_days
+        with closing(self._read()) as db:
+            if db.execute('PRAGMA user_version').fetchone()[0] != SCHEMA:
+                raise ValueError('Unsupported history database schema')
+            db.execute('SELECT ' + ','.join(FIELDS) + ' FROM qso LIMIT 0')
+            db.execute('SELECT ' + ','.join(LINK_FIELDS) + ' FROM link_event LIMIT 0')
+
+    def status(self):
+        return dict(enabled=True, available=True, retention_days=self.retention_days,
+                    queued=0, dropped=None, error=None, read_only=True)
+
+
 class SessionHistory:
     """In-memory stream bookkeeping owned exclusively by the radio thread."""
     def __init__(self, store, clock=time.time):

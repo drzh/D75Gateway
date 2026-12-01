@@ -28,6 +28,9 @@ jobs:
           path: |
             dist/D75Gateway.exe
             dist/README-Windows.md
+            dist/configuration.md
+            dist/monitoring.md
+            dist/windows-launcher.md
             dist/SHA256SUMS.txt
             dist/NOTICE.md
             dist/third-party-notices/

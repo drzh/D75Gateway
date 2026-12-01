@@ -19,7 +19,7 @@ WORDS = {'linked':'已连接','linking':'正在连接','notlinked':'当前未连
          'isbusy':'信道忙，请稍候','REF':'R E F','XRF':'X R F','DCS':'D C S','XLX':'X L X'}
 WORDS.update(zip('0123456789','零一二三四五六七八九'))
 WORDS.update((c,c) for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')
-NAMES=('zh_CN','zh_CN_female','zh_CN_male')
+NAMES=('zh_CN_female','zh_CN_male')
 SAMPLE_TEXT = "中文语音测试。已连接 X L X 零零二 A。"
 
 def run(argv):

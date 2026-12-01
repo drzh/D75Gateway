@@ -174,35 +174,35 @@ class VoiceTests(unittest.TestCase):
             root=Path(d); src=root/'src'; src.mkdir()
             words=dict(WORDS, XLX002A=target_text('XLX002A'))
             for i,t in enumerate(words): (src/(t+'.dstar')).write_bytes(bytes([i])*9)
-            package(src,root/'bank','zh_CN',words=words)
-            bank=VoiceBank(root/'bank','zh_CN')
-            packets,tokens=web_announcement(bank,'zh_CN','linked','XLX002A','full','N0CALL','C')
+            package(src,root/'bank','zh_CN_female',words=words)
+            bank=VoiceBank(root/'bank','zh_CN_female')
+            packets,tokens=web_announcement(bank,'zh_CN_female','linked','XLX002A','full','N0CALL','C')
             self.assertEqual(tokens,['linked','XLX002A']); validate(packets)
             self.assertEqual(len(packets),84)
-            _,fallback=web_announcement(bank,'zh_CN','linked','XLX003A','full','N0CALL','C')
+            _,fallback=web_announcement(bank,'zh_CN_female','linked','XLX003A','full','N0CALL','C')
             self.assertEqual(fallback,['linked','XLX','0','0','3','A'])
 
 
 class WebNewTests(unittest.TestCase):
     def test_preview_queue_uses_selected_bank_not_saved_settings(self):
         with tempfile.TemporaryDirectory() as d:
-            root=Path(d); write_synthetic_bank(root,'en_US',1); write_synthetic_bank(root,'zh_CN',70)
-            en=VoiceBank(root,'en_US'); zh=VoiceBank(root,'zh_CN'); hosts={'XLX002':('dcs','127.0.0.1',30051)}
-            logs=[]; web=WebControl(hosts,{'en_US':en,'zh_CN':zh},'en_US',None,'N0CALL',logs.append)
+            root=Path(d); write_synthetic_bank(root,'en_US',1); write_synthetic_bank(root,'zh_CN_female',70)
+            en=VoiceBank(root,'en_US'); zh=VoiceBank(root,'zh_CN_female'); hosts={'XLX002':('dcs','127.0.0.1',30051)}
+            logs=[]; web=WebControl(hosts,{'en_US':en,'zh_CN_female':zh},'en_US',None,'N0CALL',logs.append)
             store=LinkStateStore(None,'N0CALL','C',None,hosts,logs.append)
             sent=[]; s=WebSession(web,en,'N0CALL',sent.append,logs.append,hosts,store,AsyncIPv4Resolver(),False,False,'C')
             try:
                 s.start(monotonic()); web.publish(store,s,monotonic(),True)
-                web.enqueue({'action':'preview','voice_language':'zh_CN','voice_mode':'full'})
+                web.enqueue({'action':'preview','voice_language':'zh_CN_female','voice_mode':'full'})
                 s.receiving=True; web.process(store,s,monotonic()); self.assertFalse(s.queued)
                 s.receiving=False; web.process(store,s,monotonic())
-                expected=web_announcement(zh,'zh_CN','notlinked',None,'full','N0CALL','C')[0]
+                expected=web_announcement(zh,'zh_CN_female','notlinked',None,'full','N0CALL','C')[0]
                 self.assertEqual(s.queued[0],expected); self.assertIsNone(store.desired)
                 self.assertEqual(web.settings['voice_language'],'en_US'); self.assertIsNone(s.link.sock)
                 s.stop_audio()
                 web.publish(store,None,monotonic(),True)
-                with self.assertRaises(ValueError): web.enqueue({'action':'preview','voice_language':'zh_CN','voice_mode':'full'})
-                with self.assertRaises(ValueError): web.enqueue({'action':'preview','voice_language':'zh_CN','voice_mode':'off'})
+                with self.assertRaises(ValueError): web.enqueue({'action':'preview','voice_language':'zh_CN_female','voice_mode':'full'})
+                with self.assertRaises(ValueError): web.enqueue({'action':'preview','voice_language':'zh_CN_female','voice_mode':'off'})
             finally: s.shutdown(monotonic())
 
     def test_authenticated_update_and_head(self):

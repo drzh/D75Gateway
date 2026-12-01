@@ -30,6 +30,7 @@ class RefSession(Session):
         self.rx_due = self.rx_last = 0.0
         self.rx_ended = False
         self.rx_end_reason = 'end'
+        self.metrics = None
         self.history = None  # Optional in-memory observer, installed by the runner.
         self.last_report = None
         self.status_pending = None
@@ -58,6 +59,8 @@ class RefSession(Session):
             self.say('notlinked', None, now + 0.5)
 
     def state_change(self, state, target, now):
+        if self.metrics:
+            self.metrics.link(state, now)
         if state in ('waiting', 'idle', 'refused', 'rw', 'ro'):
             self.invalidate_status()
             self.status_pending = None
@@ -89,6 +92,8 @@ class RefSession(Session):
             self.send(EOT)
         self.rx_id, self.rx_header, self.rx_next_seq = None, None, None
         self.rx_buf.clear()
+        if self.metrics:
+            self.metrics.reset_stream()
         self.rx_ended = False
 
     def end_tx(self, now, reason='end'):
@@ -156,6 +161,8 @@ class RefSession(Session):
                             self.tx_seq, self.tx_last = (seq + 1) % 21, now
                             if self.history:
                                 self.history.voice('TX')
+                            if self.metrics:
+                                self.metrics.sent += 1
             else:
                 if cmd in (0x12, 0x13):
                     self.end_tx(now, 'end' if cmd == 0x13 else 'radio_lost')
@@ -207,6 +214,8 @@ class RefSession(Session):
             self.rx_next_seq, self.rx_ended = None, False
             self.rx_end_reason = 'end'
             self.rx_buf.clear()
+            if self.metrics:
+                self.metrics.reset_stream()
             source = value[27:35].decode('ascii', errors='replace').strip()
             if self.history:
                 self.history.begin('RX', source, self.link.target,
@@ -218,8 +227,10 @@ class RefSession(Session):
                 self.rx_ended = True
             elif kind == 'voice':
                 seq, payload = value
+                gap = (seq - self.rx_next_seq) % 21 if self.rx_next_seq is not None else 0
+                if self.metrics:
+                    self.metrics.voice_received(seq, gap, now)
                 if self.rx_next_seq is not None:
-                    gap = (seq - self.rx_next_seq) % 21
                     if gap > 3:
                         return  # Late/duplicate or large sequence jump.
                     for i in range(gap):
@@ -229,7 +240,11 @@ class RefSession(Session):
                 self.rx_buf.append(frame(0x11, payload))
                 if self.history:
                     self.history.voice('RX')
+                if self.metrics:
+                    self.metrics.buffered(len(self.rx_buf))
                 if len(self.rx_buf) > 30:
+                    if self.metrics:
+                        self.metrics.overruns += 1
                     self.log('Network RX buffer overrun ({} queued frames); abort stream'.format(len(self.rx_buf)))
                     self.end_network_rx(now, 'overrun')
 
@@ -253,11 +268,15 @@ class RefSession(Session):
                         self.rx_due = now + .01
                 elif self.rx_buf:
                     self.send(self.rx_buf.popleft())
+                    if self.metrics:
+                        self.metrics.played_frame(now)
                     self.rx_due = next_voice_due(self.rx_due, now, VOICE_INTERVAL)
                 elif self.rx_ended:
                     self.end_network_rx(now, self.rx_end_reason)
                     self.log('Network RX end')
                 else:
+                    if self.metrics:
+                        self.metrics.underrun()
                     self.rx_due = now + .01
             return
         if self.status_pending and not self.receiving and not self.queued and not self.playing:

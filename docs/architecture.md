@@ -101,3 +101,7 @@ The original self-tests are in `selftests/`, so `--self-test` remains available 
 The Windows preview reuses the same RFCOMM socket and session interfaces. Platform-specific locking, readiness and directory flushing live in `platform_io.py`. The Windows launcher selects per-user storage; the gateway protocol and voice scheduling are shared. Windows `select` calls are separated by socket to avoid mixing Winsock providers. See [native Windows setup](windows.md) for limitations and the executable build workflow.
 
 The optional persistent history observer is attached to each recovery session. It tracks accepted RX/TX streams and link-state transitions in memory. A bounded queue hands finished metadata to one SQLite writer thread; HTTP workers query separate read-only connections. Retention and disk failures do not modify the session state machine. See [history](history.md).
+
+## Managed application (v0.8.2)
+
+`managed_app` owns the loopback HTTP server and per-data-directory lock; `controller` owns configuration, lifecycle, monitoring and log delivery. Tk and Web clients call the same controller. The controller starts the existing CLI/runner in a radio worker and publishes the active WebControl; when stopped it exposes a resource-backed, read-only history view. Radio/session/protocol ownership remains in the worker. `network_metrics` publishes bounded snapshots from the worker, while `monitoring` and rotating log writes run separately. No native GUI library is imported by headless gateway operation.

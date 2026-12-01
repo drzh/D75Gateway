@@ -65,7 +65,7 @@ def web_self_test(bank, callsign, local_module, audio_dir, language):
             assert req('/api/command',{'action':'info'})[0]==400
             checks.append('Host search and strict control validation; no web PTT or offline Info')
             fav=[dict(target='XLX002A',note='安徽反射器 <script>')]
-            code,r=req('/api/settings',{'ui_language':'en_US','voice_language':'zh_CN','favorites':fav})
+            code,r=req('/api/settings',{'ui_language':'en_US','voice_language':'zh_CN_female','favorites':fav})
             assert code==200 and r['saved'] and r['effective_voice']==fallback_lang
             if not IS_WINDOWS:
                 assert settings.stat().st_mode & 0o077==0
@@ -113,10 +113,10 @@ def web_self_test(bank, callsign, local_module, audio_dir, language):
                 def word(self,word): return bank.word(word) if word!='XLX' else [SILENCE]
             zh=Fixture(); packets,tokens=web_announcement(zh,'zh_CN','linked','XLX002A','full',callsign,local_module)
             assert tokens==['linked','XLX','0','0','2','A']; validate(packets)
-            web.banks['zh_CN']=zh; req('/api/settings',{'voice_language':'zh_CN'})
-            assert req('/api/status')[1]['effective_voice']=='zh_CN'
+            web.banks['zh_CN_female']=zh; req('/api/settings',{'voice_language':'zh_CN_female'})
+            assert req('/api/status')[1]['effective_voice']=='zh_CN_female'
             s.say('linked','XLX002A',monotonic()); assert s.queued[0]==packets
-            s.stop_audio(); del web.banks['zh_CN']
+            s.stop_audio(); del web.banks['zh_CN_female']
             assert web.voice()[0]==fallback_lang
             checks.append('Chinese token assembly and dynamic language selection using synthetic fixture only')
             web.record('Network RX start: W1AW via XLX002A'); web.record('Example log')

@@ -6,9 +6,13 @@ import socket
 import sqlite3
 import subprocess
 import time
+import threading
 from pathlib import Path
 
 from d75gateway.audio import web_banks
+from d75gateway.bluetooth_devices import connection_hint
+from d75gateway.monitoring import SystemMonitor
+from d75gateway.network_metrics import NetworkMetrics
 from d75gateway.platform_io import IS_WINDOWS, monotonic, radio_lock, require_rfcomm, wait_readable
 from d75gateway.history import HistoryStore, SessionHistory
 from d75gateway.hosts import load_multi_hosts
@@ -152,11 +156,13 @@ def run_ref(args, bank):
 
 
 def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, history_error=None):
-    stopping = [False]
-    def stop(signum, stack):
-        stopping[0] = True
-    signal.signal(signal.SIGTERM, stop)
-    signal.signal(signal.SIGINT, stop)
+    managed = getattr(args, 'managed', None)
+    stopping = managed.stop_event if managed else threading.Event()
+    if not managed:
+        def stop(signum, stack):
+            stopping.set()
+        signal.signal(signal.SIGTERM, stop)
+        signal.signal(signal.SIGINT, stop)
     store = LinkStateStore(args.state_file, args.callsign, args.local_module,
                            args.reflector, hosts, logger.info, args.force_reflector)
     resolver = AsyncIPv4Resolver()
@@ -171,17 +177,25 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
             if session and session.link.target:
                 keep.append(session.link.target[:6])
             updater.tick(hosts, now, keep)
-    web = server = web_thread = handler = None
+    web = server = web_thread = handler = monitor = None
+    metrics = NetworkMetrics()
     if args.web:
         banks = web_banks(args.audio_dir, args.voice_dir, bank, args.language, logger.info)
         web = WebControl(hosts, banks, args.language, args.web_settings_file, args.callsign, logger.info, args.web_language, updater=updater, history=history, history_error=history_error)
-        server, web_thread = serve_web(web, args.web_bind, args.web_port, load_web_token(args.web_token_file))
+        web.metrics = metrics
+        if managed:
+            web.monitor = managed.monitor
+            managed.attach(web)
+        else:
+            monitor = web.monitor = SystemMonitor(args.data_dir, history_path=args.history_file)
+            server, web_thread = serve_web(web, args.web_bind, args.web_port, load_web_token(args.web_token_file))
         handler = WebLogHandler(web); logger.addHandler(handler)
-        logger.info('Web dashboard listening on http://%s:%s (trusted LAN only)', args.web_bind, args.web_port)
+        if server:
+            logger.info('Web dashboard listening on http://%s:%s (trusted LAN only)', args.web_bind, args.web_port)
         web.publish(store, None, monotonic(), True)
     delay = 1
     try:
-        while not stopping[0]:
+        while not stopping.is_set():
             ensure_stopped()
             connected_at = None
             store.flush(monotonic())
@@ -191,17 +205,21 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
                     radio.settimeout(10)
                     logger.info('Connecting TH-D75 RFCOMM channel 2')
                     radio.connect((args.address, 2))
+                    if stopping.is_set():
+                        break
                     connected_at = monotonic()
+                    metrics.radio(connected_at)
                     radio.settimeout(.5)
                     session_args = (bank, args.callsign, radio.sendall, logger.info, hosts,
                                     store, resolver, args.enable_tx, not args.no_startup_announcement,
                                     args.local_module, args.max_echo_seconds)
                     s = WebSession(web, *session_args) if web else RecoverySession(*session_args)
                     s.history = SessionHistory(history) if history else None
+                    s.metrics = metrics
                     try:
                         s.start(monotonic())
                         if web: web.publish(store, s, monotonic(), True)
-                        while not stopping[0]:
+                        while not stopping.is_set():
                             udp = s.link.sock
                             sockets = [radio] + ([udp] if udp is not None else [])
                             ready = wait_readable(sockets, s.timeout(monotonic()))
@@ -226,14 +244,18 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
                             if s.history:
                                 s.history.finish(monotonic())
                         store.flush(monotonic())
+                        metrics.disconnected()
                         if web: web.publish(store, None, monotonic(), True)
             except OSError as exc:
-                if not stopping[0]:
+                if not stopping.is_set():
                     if connected_at is not None and monotonic() - connected_at >= 15:
                         delay = 1
                     logger.warning('Bluetooth/session unavailable: %s; retry in %ds', exc, delay)
+                    hint = connection_hint(exc)
+                    if hint:
+                        logger.warning(hint)
             until = monotonic() + delay
-            while not stopping[0] and monotonic() < until:
+            while not stopping.is_set() and monotonic() < until:
                 update_catalog(monotonic())
                 if web:
                     now = monotonic(); web.process(store, None, now)
@@ -244,5 +266,11 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
         store.flush(monotonic(), force=True)
         if server:
             server.shutdown(); server.server_close(); web_thread.join(timeout=2)
+        if handler:
             logger.removeHandler(handler)
+        resolver.close()
+        if updater:
+            updater.close()
+        if monitor:
+            monitor.close()
     logger.info('Gateway stopped')
