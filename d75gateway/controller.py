@@ -23,6 +23,7 @@ from d75gateway.hosts import load_multi_hosts
 from d75gateway.monitoring import SystemMonitor
 from d75gateway.resource_setup import seed_defaults
 from d75gateway.web.control import WebControl
+from d75gateway.tasks import TaskBook
 
 
 class LogBuffer(logging.Handler):
@@ -52,6 +53,8 @@ class ManagedController:
         self.config_error = None
         self.closing = False
         self.tickets = {}
+        self.tasks = TaskBook()
+        self.start_task = self.stop_task = None
         self.run = run
         self.cfg = None
         self.active = None
@@ -111,6 +114,7 @@ class ManagedController:
                              self.cfg['callsign'] if self.cfg else '', self.logger.info,
                              ui_language='en_US', history=hist, history_error=error)
         control.monitor = self.monitor
+        control.tasks = self.tasks
         return control
 
     @property
@@ -155,9 +159,11 @@ class ManagedController:
 
     def attach(self, web):
         with self.lock:
+            web.tasks = self.tasks
             self.active = web
             if not self.stop_event.is_set():
                 self.phase = 'running'
+                self.tasks.set(self.start_task, 'completed', 'Gateway worker started; radio connection is shown separately')
 
     def start(self):
         with self.lock:
@@ -169,11 +175,13 @@ class ManagedController:
                 raise ValueError('Complete station configuration first')
             self.stop_event.clear()
             self.error = None
+            self.start_task = self.tasks.create('start')
+            self.tasks.set(self.start_task, 'running')
             self.phase = 'starting'
             argv = config.arguments(self.data, self.cfg)
             self.worker = threading.Thread(target=self._work, args=(argv,), name='gateway-radio')
             self.worker.start()
-            return dict(phase=self.phase)
+            return dict(phase=self.phase, task_id=self.start_task)
 
     def _work(self, argv):
         try:
@@ -195,14 +203,22 @@ class ManagedController:
                 except Exception as exc:
                     self.logger.error('Could not reload offline view: %s', exc)
                 self.phase = 'stopped'
+                self.tasks.set(self.start_task, 'failed' if self.error else 'cancelled', self.error or 'Worker stopped before startup completed')
+                self.tasks.set(self.stop_task, 'completed', 'Gateway worker stopped; management remains available')
             self.logger.info('Gateway worker stopped')
 
     def stop(self):
         with self.lock:
+            if self.phase == 'stopping':
+                return dict(phase=self.phase, task_id=self.stop_task)
+            self.stop_task = self.tasks.create('stop')
             if self.phase != 'stopped':
                 self.phase = 'stopping'
                 self.stop_event.set()
-            return dict(phase=self.phase)
+                self.tasks.set(self.stop_task, 'running')
+            else:
+                self.tasks.set(self.stop_task, 'completed', 'Gateway already stopped')
+            return dict(phase=self.phase, task_id=self.stop_task)
 
     def status(self):
         control = self.control
@@ -211,7 +227,9 @@ class ManagedController:
             status['managed'] = self.configuration()
             if self.phase == 'stopped':
                 status['uptime'] = 0
+                status['host_update']['editable'] = not self.closing
         status['logs'] = self.logs.snapshot()[-120:]
+        status['tasks'] = self.tasks.snapshot()
         return status
 
     def change_settings(self, data):
@@ -224,6 +242,18 @@ class ManagedController:
 
     def enqueue(self, data):
         with self.lock:
+            if not self.closing and self.phase == 'stopped' and isinstance(data, dict) and data.get('action') in ('host_set','host_delete','host_import'):
+                from d75gateway.host_overrides import validate_edit, edit
+                validate_edit(data)
+                task = self.tasks.create(data['action'], data.get('name'))
+                self.tasks.set(task, 'running')
+                try:
+                    edit(self.data / 'hosts', data)
+                    self.offline = self._offline()
+                    self.tasks.set(task, 'completed', 'Host override saved and catalog reloaded')
+                except (OSError, ValueError, TypeError) as exc:
+                    self.tasks.set(task, 'failed', str(exc))
+                return dict(task_id=task, queued=False)
             if self.closing or self.phase != 'running' or self.active is None:
                 raise ValueError('Start the gateway before issuing radio or Hosts commands')
             return self.active.enqueue(data)
@@ -236,6 +266,10 @@ class ManagedController:
         if data['action'] == 'stop':
             return self.stop()
         raise ValueError('Invalid lifecycle command')
+
+    def overrides(self):
+        from d75gateway.host_overrides import read
+        return dict(records=read(self.data / "hosts"))
 
     def devices(self):
         return dict(devices=paired_devices())

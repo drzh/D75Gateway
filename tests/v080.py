@@ -210,8 +210,8 @@ class WebNewTests(unittest.TestCase):
             p=Path(d); write_synthetic_bank(p,'en_US',1); b=VoiceBank(p,'en_US')
             hosts=HostCatalog({'REF030':('dplus','127.0.0.1',20001)})
             class U:
-                def __init__(self): self.n=0
-                def request(self): self.n+=1; return self.n==1
+                def __init__(self): self.n=0; self.allow_download=True
+                def request(self, callback=None): self.n+=1; return self.n==1
                 def status(self): return dict(enabled=True,running=bool(self.n))
             u=U(); web=WebControl(hosts,{'en_US':b},'en_US',None,'N0CALL',lambda x:None,updater=u)
             token=secrets.token_urlsafe(32); server,thread=serve_web(web,'127.0.0.1',0,token)

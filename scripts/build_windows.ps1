@@ -8,8 +8,16 @@ function Invoke-CheckedPython {
 }
 Invoke-CheckedPython -c "import os,struct; assert os.name == 'nt' and struct.calcsize('P') == 8"
 Invoke-CheckedPython -m pip install 'pyinstaller==6.22.3' 'pystray==0.19.5' 'Pillow==11.3.0'
-Invoke-CheckedPython -m PyInstaller --noconfirm --clean --onefile --console --hidden-import pystray._win32 --name D75Gateway --add-data 'd75gateway/web/assets;d75gateway/web/assets' --add-data 'd75gateway/resources/defaults;d75gateway/resources/defaults' d75_windows.py
-$exe = Join-Path $PWD 'dist\D75Gateway.exe'
+Invoke-CheckedPython -m scripts.windows_branding
+# The primary application uses the Windows GUI subsystem, not a hidden console.
+Invoke-CheckedPython -m PyInstaller --noconfirm --clean --onefile --windowed --icon build/branding/radio.ico --version-file build/branding/version.txt --hidden-import pystray._win32 --name D75Gateway --add-data 'd75gateway/web/assets;d75gateway/web/assets' --add-data 'd75gateway/resources/defaults;d75gateway/resources/defaults' d75_windows_gui.py
+Invoke-CheckedPython -m PyInstaller --noconfirm --clean --onefile --console --icon build/branding/radio.ico --version-file build/branding/version.txt --hidden-import pystray._win32 --name D75Gateway-CLI --add-data 'd75gateway/web/assets;d75gateway/web/assets' --add-data 'd75gateway/resources/defaults;d75gateway/resources/defaults' d75_windows.py
+$gui = Join-Path $PWD 'dist\D75Gateway.exe'
+$exe = Join-Path $PWD 'dist\D75Gateway-CLI.exe'
+# Assert the PE subsystem and wait explicitly for the windowed smoke test.
+Invoke-CheckedPython scripts/check_windows_subsystem.py $gui $exe
+$smoke = Start-Process -FilePath $gui -ArgumentList '--gui-check' -PassThru -Wait
+if ($smoke.ExitCode -ne 0) { throw 'Windowed GUI smoke test failed' }
 & $exe --version
 if ($LASTEXITCODE -ne 0) { throw 'Executable version smoke test failed' }
 & $exe --help
@@ -38,6 +46,6 @@ Copy-Item NOTICE.md dist\NOTICE.md -Force
 # Collect build runtime licensing files for review and redistribution.
 Invoke-CheckedPython -c "from pathlib import Path; import sys,shutil,importlib.metadata as m; out=Path('dist')/'third-party-notices'; out.mkdir(exist_ok=True); src=Path(sys.base_prefix)/'LICENSE.txt'; assert src.is_file(), 'CPython LICENSE.txt missing'; shutil.copyfile(src,out/'CPython-LICENSE.txt'); d=m.distribution('pyinstaller'); files=[f for f in d.files or [] if 'license' in str(f).lower() or 'copying' in str(f).lower()]; [shutil.copyfile(d.locate_file(f),out/('PyInstaller-'+str(i)+'-'+Path(f).name)) for i,f in enumerate(files) if d.locate_file(f).is_file()]; assert any(out.glob('PyInstaller-*')), 'PyInstaller license metadata missing'"
 Invoke-CheckedPython scripts/collect_gui_notices.py
-$hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-Set-Content -Path dist\SHA256SUMS.txt -Value "$hash  D75Gateway.exe" -Encoding ascii
-Write-Host "Standalone executable: $exe"
+$hashes = @($gui, $exe) | ForEach-Object { "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant())  $(Split-Path $_ -Leaf)" }
+Set-Content -Path dist\SHA256SUMS.txt -Value $hashes -Encoding ascii
+Write-Host "Standalone executables: $gui, $exe"

@@ -166,9 +166,9 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
     store = LinkStateStore(args.state_file, args.callsign, args.local_module,
                            args.reflector, hosts, logger.info, args.force_reflector)
     resolver = AsyncIPv4Resolver()
-    updater = (HostUpdater(args.hosts_dir, args.xlx_protocol, args.hosts_update_hours, logger.info,
-                           sources=args.hosts_source, initial_refresh=incomplete)
-               if args.host_updates_enabled else None)
+    updater = HostUpdater(args.hosts_dir, args.xlx_protocol, args.hosts_update_hours if args.host_updates_enabled else 0,
+                          logger.info, sources=args.hosts_source, initial_refresh=incomplete,
+                          allow_download=args.host_updates_enabled)
     def update_catalog(now, session=None):
         if updater:
             # Keep a removed active/desired target for this process, without reconnecting
@@ -269,6 +269,8 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
         if handler:
             logger.removeHandler(handler)
         resolver.close()
+        if web:
+            web.close_tasks()
         if updater:
             updater.close()
         if monitor:

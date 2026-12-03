@@ -60,3 +60,5 @@ state.json.*.bak
 launcher.lock
 
 gateway.log.*
+
+launcher-startup.log*

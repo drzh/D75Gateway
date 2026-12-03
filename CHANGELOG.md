@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.3 — Desktop lifecycle, task feedback and reflector management
+
+- Build separate windowed and console Windows executables. The graphical launcher no longer depends on an attached terminal. Provide safe standard streams, startup diagnostics, an original radio icon and file version information; retain the tray and explicit Exit behavior.
+- Add per-ID queued/running/completed/failed/cancelled/timeout task feedback. Link tasks wait for matching protocol acknowledgement, previews for local frame delivery, Hosts tasks for catalog application, and lifecycle tasks for the actual worker transition. Explicit unlink confirms local unlink, not a remote ACK. Preserve command queue bounds and radio-thread ownership.
+- Add searchable, paged reflector discovery with protocol and module selection, grouped/named favorites and JSON import/export, recent confirmed links, and explicit host overrides including XLX transport selection. Separate overrides from downloaded tables and serialize edits with refreshes. Preserve standard protocol ports and active sessions.
+- Add opt-in Windows login startup, minimized launch, per-user data folder access, and manual stable-version lookup. No automatic download or installation.
+- Merge the CI runner and Python 3.9 HTTPError cleanup fixes and Node.js 24 actions. Add automated tag builds, checksums, wheel/source archives and draft GitHub Releases. Do not overwrite a published release.
+- Retain default assets, private data, all four voices, the validated Windows timing hotfix and existing gateway protocols. See the release notes for offline verification and remaining physical Windows and browser testing.
+
 ## 0.8.2 — Managed desktop launcher and monitoring
 
 - Add a Tk Windows launcher with Start/Stop, browser setup, status, live logs and optional system tray. The shared loopback management listener remains available while the radio is stopped or unavailable. Keep the console and direct CLI entry points.

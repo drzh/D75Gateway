@@ -105,3 +105,7 @@ The optional persistent history observer is attached to each recovery session. I
 ## Managed application (v0.8.2)
 
 `managed_app` owns the loopback HTTP server and per-data-directory lock; `controller` owns configuration, lifecycle, monitoring and log delivery. Tk and Web clients call the same controller. The controller starts the existing CLI/runner in a radio worker and publishes the active WebControl; when stopped it exposes a resource-backed, read-only history view. Radio/session/protocol ownership remains in the worker. `network_metrics` publishes bounded snapshots from the worker, while `monitoring` and rotating log writes run separately. No native GUI library is imported by headless gateway operation.
+
+## Version 0.8.3 management additions
+
+`tasks.TaskBook` retains a bounded in-memory registry shared by the managed controller and attached WebControl. Queue application and protocol acknowledgement are distinct. Host worker callbacks report completion only after the runner applies the new catalog. Local playback tracks the exact queued frame list and EOT delivery. The management UI updates per-ID task rows through authenticated status polling. Task feedback is not a new protocol and never modifies the existing voice scheduling code. `host_overrides` stores an explicit JSON overlay under the runtime host directory, sharing the update lock; default data remains unchanged. The GUI bootloader is distinct from the console bootloader; `launcher.windowed_entry` provides safe standard streams and early error reporting.

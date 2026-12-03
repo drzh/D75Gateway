@@ -144,11 +144,11 @@ def main():
     args = sys.argv[1:]
     interactive_run = args in (['--console'], ['--console-setup'])
     try:
-        if not args or args == ['--setup']:
+        if not args or args in (['--setup'], ['--minimized']):
             if not IS_WINDOWS:
                 raise RuntimeError('Use python -m d75gateway --web-ui on Linux')
             from d75gateway.launcher.windows_gui import run_gui
-            code = run_gui(setup=bool(args))
+            code = run_gui(setup=args == ['--setup'], minimized=args == ['--minimized'])
             if code:
                 raise SystemExit(code)
             return

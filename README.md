@@ -1,10 +1,10 @@
 # D75Gateway
 
-**Version 0.8.2** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
+**Version 0.8.3** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
 
 A lightweight D-STAR Bluetooth gateway for the Kenwood TH-D75. It runs on Linux with Python 3.7+ and a Bluetooth controller supporting classic RFCOMM. The core gateway uses only the Python standard library.
 
-D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; The maintainer reports successful native RFCOMM and uninterrupted receive audio with the 0.8.1 timing hotfix. The new 0.8.2 launcher and frozen build require fresh Windows validation. macOS is not supported.
+D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; The maintainer reports successful native RFCOMM and uninterrupted receive audio with the 0.8.1 timing hotfix. The 0.8.3 windowed launcher, CLI build, and physical radio require fresh Windows validation. macOS is not supported.
 
 ## Features
 
@@ -22,7 +22,7 @@ D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for
 
 ## Native Windows executable
 
-See [native Windows setup and build](docs/windows.md). The Windows CI workflow is designed to produce a standalone `D75Gateway.exe` without requiring WSL or a separately installed Python on the end-user PC. The portable launcher stores private files in `%LOCALAPPDATA%\D75Gateway`. The first launch copies the bundled voice banks and host tables into the writable user directory without replacing existing data. Speech-free operation is still available with `--allow-no-audio` if no bank is present. A Windows Bluetooth Classic adapter remains necessary. The native Windows preview is loopback-only. Double-click the executable to open the launcher. On first use, configure the station in the browser, then start the gateway. The dashboard remains accessible while the radio is stopped. See the [launcher guide](docs/windows-launcher.md). The bundled tray libraries do not need separate installation.
+See [native Windows setup and build](docs/windows.md). The Windows CI workflow is designed to produce a standalone windowed `D75Gateway.exe` and console `D75Gateway-CLI.exe` without requiring WSL or a separately installed Python on the end-user PC. The portable launcher stores private files in `%LOCALAPPDATA%\D75Gateway`. The first launch copies the bundled voice banks and host tables into the writable user directory without replacing existing data. Speech-free operation is still available with `--allow-no-audio` if no bank is present. A Windows Bluetooth Classic adapter remains necessary. The native Windows preview is loopback-only. Double-click `D75Gateway.exe` to open the launcher without a console. Use `D75Gateway-CLI.exe` for command-line diagnostics. On first use, configure the station in the browser, then start the gateway. The dashboard remains accessible while the radio is stopped. See the [launcher guide](docs/windows-launcher.md). The bundled tray libraries do not need separate installation.
 
 ## Quick start
 
@@ -114,7 +114,7 @@ Network mode records completed accepted RX/TX streams and reflector link events 
 
 ## Voice banks
 
-The default gateway voice uses existing English AMBE assets. A missing or invalid optional Mandarin bank falls back to English. The v0.8 voice generation tool supports trimming outer silence and pre-generating favorite reflector identifiers. Existing voice banks remain compatible; there is no need to regenerate v0.8 banks when upgrading to v0.8.2. See [voice bank generation](docs/voice.md).
+The default gateway voice uses existing English AMBE assets. A missing or invalid optional Mandarin bank falls back to English. The v0.8 voice generation tool supports trimming outer silence and pre-generating favorite reflector identifiers. Existing voice banks remain compatible; there is no need to regenerate v0.8 banks when upgrading to v0.8.3. See [voice bank generation](docs/voice.md).
 
 ## Managed host lists
 
@@ -139,3 +139,13 @@ Use `--hosts-update-hours 0` for manual-only updates (and initial bootstrap when
 All repository documentation, release notes and developer instructions are maintained in English for the global amateur radio community. This does not restrict localized user interfaces or voice prompts.
 
 The repository excludes private radio captures, operator-specific callsign and MAC configuration, access tokens, D75Link binaries, private runtime databases, mutable host snapshots, generated voice work files and optional TTS/codec binaries. The maintainer-supplied default voice and host assets are included under `resources/defaults/`; redistribution authorization is not independently verified. A project-wide license has not yet been selected. Public visibility alone does not grant an open-source license; review source provenance and third-party rights before public redistribution or adding a license. See [NOTICE.md](NOTICE.md).
+
+## Version 0.8.3 highlights
+
+- Background task feedback is correlated by unique ID. A link is completed only after the matching server authentication or ACK; a preview completes after the local playback frames are sent. The task panel distinguishes failure, cancellation and timeout from a queued request.
+- Search and page through reflector names by protocol, select a module, manage grouped favorites, and quickly reconnect to recently confirmed targets.
+- Manage explicit per-name host overrides without rewriting the downloaded or bundled tables. Import/export favorites and overrides as JSON. See [Hosts](docs/hosts.md) and [task feedback](docs/tasks.md).
+- The Windows GUI uses the GUI PE subsystem; a separate CLI executable preserves diagnostic output. Login autostart is opt-in and update checks are manual.
+- A matching version tag builds the Windows package and wheel, generates checksums, and creates a draft release for maintainer review. See [release automation](docs/release.md).
+
+See [release notes](docs/release-notes-v0.8.3.md) for the scope and known validation limits.

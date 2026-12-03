@@ -1,3 +1,3 @@
 """D75Gateway: D-STAR gateway for the Kenwood TH-D75."""
 
-__version__ = "0.8.2"
+__version__ = "0.8.3"

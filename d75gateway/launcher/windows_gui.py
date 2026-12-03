@@ -3,6 +3,7 @@ import logging
 import os
 import queue
 import threading
+import webbrowser
 import time
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -10,51 +11,7 @@ from tkinter import ttk, messagebox
 from d75gateway import __version__
 from d75gateway.managed_app import application, open_dashboard
 from d75gateway.resource_setup import DEFAULT_DATA_DIR
-
-
-def hide_private_console():
-    """Hide a double-click-created console, never a shared PowerShell terminal."""
-    if os.name != 'nt':
-        return
-    try:
-        import ctypes as c
-        from ctypes import wintypes as w
-        api = c.WinDLL('kernel32')
-        api.GetConsoleWindow.restype = w.HWND
-        api.GetConsoleProcessList.argtypes = (c.POINTER(w.DWORD), w.DWORD)
-        api.GetConsoleProcessList.restype = w.DWORD
-        processes = (w.DWORD * 8)()
-        count = api.GetConsoleProcessList(processes, 8)
-        # PyInstaller onefile has a parent bootloader process. Both processes
-        # have this executable path; a PowerShell or cmd parent is not ours.
-        if 0 < count <= 2:
-            import sys
-            api.OpenProcess.argtypes = (w.DWORD, w.BOOL, w.DWORD)
-            api.OpenProcess.restype = w.HANDLE
-            api.CloseHandle.argtypes = (w.HANDLE,)
-            api.QueryFullProcessImageNameW.argtypes = (w.HANDLE, w.DWORD, w.LPWSTR, c.POINTER(w.DWORD))
-            api.QueryFullProcessImageNameW.restype = w.BOOL
-            same = True
-            for pid in processes[:count]:
-                if pid == os.getpid():
-                    continue
-                handle = api.OpenProcess(0x1000, False, pid)
-                if not handle:
-                    same = False; break
-                try:
-                    size = w.DWORD(32768); value = c.create_unicode_buffer(size.value)
-                    same = bool(api.QueryFullProcessImageNameW(handle, 0, value, c.byref(size))) and os.path.normcase(value.value) == os.path.normcase(sys.executable)
-                finally:
-                    api.CloseHandle(handle)
-                if not same:
-                    break
-            hwnd = api.GetConsoleWindow()
-            if same and hwnd:
-                show = c.WinDLL('user32').ShowWindow
-                show.argtypes = (w.HWND, c.c_int)
-                show(hwnd, 0)
-    except (OSError, AttributeError):
-        pass
+from d75gateway.launcher.windows_preferences import autostart_enabled, set_autostart, check_version, RELEASE_PAGE
 
 
 class Launcher:
@@ -66,9 +23,11 @@ class Launcher:
         self.log_window = self.log_text = None
         self.last_log = ''
         self.local_notice = ''
+        self.task_id = None
+        self.update_busy = False
         root.title('D75Gateway ' + __version__)
-        root.geometry('530x500')
-        root.minsize(460, 450)
+        root.geometry('560x590')
+        root.minsize(490, 530)
         outer = ttk.Frame(root, padding=20)
         outer.pack(fill='both', expand=True)
         ttk.Label(outer, text='D75Gateway', font=('Segoe UI', 24, 'bold')).pack(anchor='w')
@@ -98,6 +57,17 @@ class Launcher:
         self.hide_btn = ttk.Button(bottom, text='Hide to tray', command=lambda: self.act('hide'))
         self.hide_btn.pack(side='left', padx=5)
         ttk.Button(bottom, text='Exit', command=lambda: self.act('exit')).pack(side='right')
+        preferences = ttk.Frame(outer); preferences.pack(fill='x', pady=(8,0))
+        try:
+            enabled = autostart_enabled()
+        except (OSError, ValueError):
+            enabled = False
+        self.auto_start = tk.BooleanVar(value=enabled)
+        ttk.Checkbutton(preferences, text='Start with Windows (minimized)', variable=self.auto_start,
+                        command=self.toggle_autostart).pack(anchor='w')
+        ttk.Button(preferences, text='Open Data Folder', command=lambda: self.act('data')).pack(side='left')
+        self.update_btn = ttk.Button(preferences, text='Check for Updates', command=lambda: self.act('updates'))
+        self.update_btn.pack(side='right')
         try:
             from d75gateway.launcher.windows_tray import Tray
             self.tray = Tray(self.events)
@@ -119,6 +89,23 @@ class Launcher:
         elif messagebox.askyesno('Exit D75Gateway', 'Stop the gateway and exit?', parent=self.root):
             self.act('exit')
 
+    def toggle_autostart(self):
+        try:
+            set_autostart(self.auto_start.get())
+            self.local_notice = 'Windows login startup preference saved.'
+            self.task_id = None
+        except (OSError, ValueError) as exc:
+            self.auto_start.set(not self.auto_start.get())
+            self.local_notice = str(exc)
+            self.task_id = None
+
+    def check_updates(self):
+        try:
+            tag, available = check_version(__version__)
+            self.events.put(('update_result', tag, available))
+        except Exception as exc:
+            self.events.put(('update_error', str(exc)[:300]))
+
     def act(self, name):
         if self.exiting:
             return
@@ -133,9 +120,16 @@ class Launcher:
                 if not self.controller.configuration()['configured']:
                     self.act('dashboard')
                 else:
-                    self.controller.start()
+                    self.task_id = self.controller.start()['task_id']
             elif name == 'stop':
-                self.controller.stop()
+                self.task_id = self.controller.stop()['task_id']
+            elif name == 'data':
+                os.startfile(str(self.controller.data))
+            elif name == 'updates':
+                if not self.update_busy:
+                    self.update_busy = True
+                    self.update_btn.configure(state='disabled')
+                    threading.Thread(target=self.check_updates, daemon=True, name='release-check').start()
             elif name == 'copy':
                 self.root.clipboard_clear(); self.root.clipboard_append(self.token)
                 self.local_notice = 'Private token copied. Do not share it.'
@@ -173,7 +167,18 @@ class Launcher:
         for _ in range(20):
             try: name = self.events.get_nowait()
             except queue.Empty: break
-            self.act(name)
+            if isinstance(name, tuple):
+                self.update_busy = False; self.update_btn.configure(state='normal')
+                if name[0] == 'update_result':
+                    if name[2]:
+                        if messagebox.askyesno('Update available', name[1] + ' is available. Open the official releases page?', parent=self.root):
+                            webbrowser.open(RELEASE_PAGE)
+                    else:
+                        messagebox.showinfo('D75Gateway', 'You are using the latest published stable release.', parent=self.root)
+                else:
+                    messagebox.showerror('Update check failed', name[1], parent=self.root)
+            else:
+                self.act(name)
             if self.exiting: return
         s = self.controller.status(); m = s['managed']; cfg = m['config']; sys = s.get('system', {})
         phase = m['phase']
@@ -187,7 +192,11 @@ class Launcher:
         cpu, mem = sys.get('process_cpu_pct'), sys.get('process_memory')
         self.values['cpu'].set('{:.1f}%'.format(cpu) if cpu is not None else 'N/A')
         self.values['memory'].set('{:.1f} MiB'.format(mem/1048576) if mem is not None else 'N/A')
-        self.error.set(m['error'] or m['config_error'] or self.local_notice)
+        task = next((x for x in s.get('tasks', []) if x['id'] == self.task_id), None)
+        feedback = (task['action'].title() + ': ' + task['state'] + (' - ' + task['detail'] if task['detail'] else '')) if task else ''
+        self.error.set(m['error'] or m['config_error'] or self.local_notice or feedback)
+        if self.tray and self.tray.ready.is_set():
+            self.tray.set_status('D75Gateway - ' + (s.get('target') or phase) + ' - ' + s['activity'].upper())
         self.start_btn.configure(state='normal' if phase=='stopped' else 'disabled')
         self.stop_btn.configure(state='normal' if phase in ('starting','running') else 'disabled')
         self.hide_btn.configure(state='normal' if self.tray and self.tray.ready.is_set() else 'disabled')
@@ -198,8 +207,13 @@ class Launcher:
         self.root.after(500, self.refresh)
 
 
-def run_gui(setup=False, data=DEFAULT_DATA_DIR):
-    hide_private_console()
+def run_gui(setup=False, data=DEFAULT_DATA_DIR, minimized=False):
+    if os.name == 'nt':
+        try:
+            import ctypes
+            ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+        except (OSError, AttributeError):
+            pass
     root = tk.Tk(); root.withdraw()
     try:
         with application(data) as (controller, url, token):
@@ -210,6 +224,11 @@ def run_gui(setup=False, data=DEFAULT_DATA_DIR):
                 controller.start()
             if setup or not cfg['configured']:
                 root.after(100, lambda: open_dashboard(controller, url, True))
+            elif minimized:
+                def hide_when_ready():
+                    if app.tray and app.tray.ready.is_set(): root.withdraw()
+                    else: root.iconify()
+                root.after(1200, hide_when_ready)
             root.mainloop()
             if app.tray and app.tray.thread.is_alive():
                 app.tray.close()

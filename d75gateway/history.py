@@ -237,6 +237,12 @@ class HistoryStore:
             rows = [dict(r) for r in db.execute(sql, params + [limit + 1, offset])]
         return dict(rows=rows[:limit], offset=offset, limit=limit, has_more=len(rows)>limit)
 
+    def recent_links(self):
+        with closing(self._read()) as db:
+            rows = [dict(row) for row in db.execute(
+                "SELECT target,max(time) AS time FROM link_event WHERE event IN ('linked','read_only') GROUP BY target ORDER BY time DESC LIMIT 20")]
+        return dict(rows=rows)
+
     def stats(self, query, now=None):
         where, params = _filter(query)
         now = time.time() if now is None else now
@@ -262,6 +268,7 @@ class HistoryReader:
     page = HistoryStore.page
     stats = HistoryStore.stats
     last_heard = HistoryStore.last_heard
+    recent_links = HistoryStore.recent_links
 
     def __init__(self, path, retention_days):
         self.path = Path(path).resolve()

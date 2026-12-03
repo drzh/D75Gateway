@@ -12,6 +12,15 @@ class RecoveryLink(MultiLink):
         self.resolver = resolver
         self.dns_token, self.dns_ip = None, None
         self.dns_deadline = 0.0
+        self.last_error = None
+
+    def request(self, target, now):
+        self.last_error = None
+        return super().request(target, now)
+
+    def fail(self, reason, now, retry=True):
+        self.last_error = str(reason)[:300]
+        super().fail(reason, now, retry)
 
     def close(self, notify=True):
         self.dns_token, self.dns_ip = None, None

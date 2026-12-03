@@ -37,6 +37,13 @@ class Tray:
         self.thread = threading.Thread(target=run, name='windows-tray', daemon=True)
         self.thread.start()
 
+    def set_status(self, title):
+        try:
+            if self.icon.title != title:
+                self.icon.title = title[:100]
+        except (OSError, RuntimeError):
+            pass
+
     def close(self):
         if self.thread.is_alive() and self.ready.is_set():
             self.icon.stop()

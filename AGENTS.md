@@ -24,3 +24,6 @@
 - QSO history is local metadata only; no AMBE or slow-data bytes, no external callsign lookup by default. Keep database I/O, pruning, searches and exports off the radio thread; bound queues and exports, handle errors without stopping the gateway, and preserve authentication.
 
 - Keep the managed Web listener independent of the radio worker. Validate configuration, require explicit TX opt-in, serialize Start/Stop and release ownership before reporting stopped. Keep metrics sampling and file logging off the radio loop. Never substitute an estimated sequence gap for measured end-to-end packet loss. Preserve the validated high-resolution Windows timing fix.
+
+- Track accepted asynchronous commands by task ID. Only report link completion on matching protocol acknowledgement, preview completion after local frame delivery, host completion after catalog application, and lifecycle completion at the actual worker transition. Retain terminal outcomes and distinguish timeout from eventual automatic recovery. Never make the GUI depend on a console or modify the timing hotfix.
+- Preserve the distinct GUI/CLI Windows PE subsystems and startup log fallback; auto-start must remain opt-in and update checking manual. Draft releases require asset-rights review before publication; do not overwrite published release assets.

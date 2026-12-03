@@ -230,9 +230,12 @@ class HostCatalog(Mapping):
 
 class HostUpdater:
     """One worker, no HTTP/fsync on the radio thread, no duplicate downloads."""
-    def __init__(self, directory, protocol, hours, log, fetch=None, sources=None, initial_refresh=False):
+    def __init__(self, directory, protocol, hours, log, fetch=None, sources=None, initial_refresh=False, allow_download=True):
         self.directory, self.protocol, self.hours, self.log = directory, protocol, hours, log
         self.fetch = fetch
+        self.allow_download = allow_download
+        self.callback = None
+        self.edit_result = False
         self.sources = normalize_sources(sources)
         self.lock = threading.Lock()
         self.running = False
@@ -247,11 +250,13 @@ class HostUpdater:
 
     def status(self):
         with self.lock:
-            return dict(enabled=True, running=self.running or self.result is not None, last=self.last,
+            return dict(enabled=self.allow_download, editable=True, running=self.running or self.result is not None, last=self.last,
                         error=self.error, summary=dict(self.summary), hours=self.hours,
                         periodic=bool(self.hours), sources=list(self.sources))
 
     def configure(self, hours):
+        if not self.allow_download:
+            raise ValueError('Online host updates disabled')
         if (isinstance(hours, bool) or not isinstance(hours, (int, float))
                 or not (hours == 0 or 1 <= hours <= 720)):
             raise ValueError('Refresh interval must be 0 or 1-720 hours')
@@ -259,53 +264,73 @@ class HostUpdater:
             self.hours = hours
             self.next_at = monotonic() + hours * 3600 if hours else float('inf')
 
-    def request(self):
+    def request(self, callback=None, edit=None):
         with self.lock:
             if self.closed or self.running or self.result is not None:
                 return False
+            if edit is None and not self.allow_download:
+                return False
             self.running = True
             self.error = None
-            self.worker = threading.Thread(target=self._work, daemon=True, name='host-update')
+            self.callback = callback
+            self.edit_result = edit is not None
+            self.worker = threading.Thread(target=self._work, args=(edit,), daemon=True, name='host-update')
             self.worker.start()
         return True
 
     def close(self):
-        # An in-flight bounded HTTP refresh may finish its atomic disk writes.
-        # Do not launch another refresh or publish to a retired session.
         with self.lock:
             self.closed = True
             self.result = None
+            callback, self.callback = self.callback, None
             worker = self.worker
+        if callback:
+            callback('cancelled', 'Gateway stopped before catalog application; disk changes may have been saved')
         if worker:
             worker.join()
 
-    def _work(self):
+    def _work(self, edit=None):
         try:
-            summary = refresh_hosts(self.directory, fetch=self.fetch, sources=self.sources)
+            if edit is not None:
+                from d75gateway.host_overrides import edit as edit_hosts
+                edit_hosts(self.directory, edit)
+                summary = None
+            else:
+                summary = refresh_hosts(self.directory, fetch=self.fetch, sources=self.sources)
             entries = load_multi_hosts(self.directory, self.protocol)
             with self.lock:
-                self.result = entries
-                self.summary = summary
-            self.log('Hosts refreshed: {} reflector names; applying on gateway thread'.format(len(entries)))
-        except (OSError, ValueError) as exc:
+                if not self.closed:
+                    self.result = entries
+                    if summary is not None:
+                        self.summary = summary
+            self.log('Hosts loaded: {} reflector names; applying on gateway thread'.format(len(entries)))
+        except Exception as exc:
             with self.lock:
                 self.error = str(exc)[:300]
-            self.log('Hosts refresh failed; current runtime catalog retained: ' + str(exc))
+                callback, self.callback = self.callback, None
+            if callback:
+                callback('failed', str(exc))
+            self.log('Hosts operation failed; current runtime catalog retained: ' + str(exc))
         finally:
             with self.lock:
                 self.running = False
-                # Bound retries after a network failure; manual refresh still available.
-                self.next_at = (monotonic() + (min(3600, self.hours*3600) if self.error else self.hours*3600)
-                                if self.hours else float('inf'))
+                if edit is None:
+                    self.next_at = (monotonic() + (min(3600, self.hours*3600) if self.error else self.hours*3600)
+                                    if self.hours else float('inf'))
 
     def tick(self, catalog, now, keep=()):
         with self.lock:
             result, self.result = self.result, None
-            due = not self.running and now >= self.next_at
-        if result is not None:
-            catalog.replace(result, keep)
-            with self.lock:
-                self.last = time.time()
+            due = self.allow_download and not self.running and now >= self.next_at
+            if result is not None:
+                catalog.replace(result, keep)
+                if not self.edit_result:
+                    self.last = time.time()
+                callback, self.callback = self.callback, None
+            else:
+                callback = None
+        if callback:
+            callback('completed', 'Host catalog applied')
         if due:
             self.request()
 

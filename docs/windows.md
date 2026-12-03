@@ -1,12 +1,12 @@
 # Native Windows preview (Windows 10/11, x64)
 
-D75Gateway 0.8.2 retains the experimental native Windows backend and a build recipe for a portable `D75Gateway.exe`. It uses the Windows Bluetooth Classic stack through CPython's Winsock RFCOMM support. WSL, usbipd-win, BlueZ, a virtual COM port, PyBluez and an installed Python interpreter are not required by the packaged executable. The build itself uses Python 3.12 and PyInstaller on a Windows build machine.
+D75Gateway 0.8.3 retains the experimental native Windows backend and a build recipe for a portable `D75Gateway.exe`. It uses the Windows Bluetooth Classic stack through CPython's Winsock RFCOMM support. WSL, usbipd-win, BlueZ, a virtual COM port, PyBluez and an installed Python interpreter are not required by the packaged executable. The build itself uses Python 3.12 and PyInstaller on a Windows build machine.
 
-**Status:** The maintainer reports that the 0.8.1 native connection and timing hotfix passed physical tests. The 0.8.2 source and Linux offline regressions have been checked. The Windows build recipe and hardware compatibility are not certified until the Windows CI job and physical TH-D75 tests pass. Windows ARM64, BLE-only adapters and macOS are not covered.
+**Status:** The maintainer reports that the 0.8.1 native connection and timing hotfix passed physical tests. The 0.8.3 source and Linux offline regressions have been checked. The Windows build recipe and hardware compatibility are not certified until the Windows CI job and physical TH-D75 tests pass. Windows ARM64, BLE-only adapters and macOS are not covered.
 
 ## Obtain the executable
 
-The repository's **Native Windows executable** GitHub Actions workflow builds and smoke-tests an x64 executable on a Windows runner. Open Actions, select the workflow, choose Run workflow on the default branch, and download the `D75Gateway-Windows-x64` artifact after a successful run. Extract the artifact. It contains `D75Gateway.exe`, this guide, dependency notices and a SHA-256 checksum. A build is not automatically a GitHub Release. The binary is not code-signed; verify the source and hash before use. Do not disable security software or bypass an unexpected warning.
+The repository's **Native Windows executable** GitHub Actions workflow builds and smoke-tests an x64 executable on a Windows runner. Open Actions, select the workflow, choose Run workflow on the default branch, and download the `D75Gateway-Windows-x64` artifact after a successful run. Extract the artifact. It contains the graphical `D75Gateway.exe`, console `D75Gateway-CLI.exe`, this guide, dependency notices and SHA-256 checksums. Manual builds remain artifact-only; a matching version tag also prepares a draft release. The binary is not code-signed; verify the source and hash before use. Do not disable security software or bypass an unexpected warning.
 
 For a developer build on Windows with Python 3.12 x64 installed:
 
@@ -15,7 +15,7 @@ python -m tests.run_offline
 powershell -ExecutionPolicy Bypass -File .\scripts\build_windows.ps1
 ```
 
-The execution-policy option is scoped to that PowerShell process; the script does not change machine policy. Inspect the script before running it. Build tools are not required on the end-user PC. Output is `dist\D75Gateway.exe`. The executable is configured to embed the four supplied default voice banks and the initial host catalog, not private runtime data. Check the packaged dependency notices and project licensing before publicly redistributing the binary.
+The execution-policy option is scoped to that PowerShell process; the script does not change machine policy. Inspect the script before running it. Build tools are not required on the end-user PC. Output is `dist\D75Gateway.exe` and `dist\D75Gateway-CLI.exe`. Both executables are configured to embed the four supplied default voice banks and the initial host catalog, not private runtime data. Check the packaged dependency notices and project licensing before publicly redistributing the binary.
 
 ## Pair and start
 
@@ -43,24 +43,24 @@ D75Gateway/
   launcher.lock        # single-instance coordination
 ```
 
-Install missing default resources by starting the executable or running `D75Gateway.exe --resources --install-defaults`. If migrating from Linux/WSL, stop both gateways and copy the contents of the previous `d75gateway/resources/audio/` and `d75gateway/resources/hosts/` into the corresponding Windows folders. Include custom host override and upstream metadata files. Do not publish mutable local resources, history, local configurations or tokens. Voice pairs generated for RC1/RC2 can be reused without re-encoding. Windows uses inherited user-profile ACLs, not POSIX chmod. Keep the data directory in your own private profile, not on a shared drive. Restart the app after adding voice packs.
+Install missing default resources by starting the executable or running `D75Gateway-CLI.exe --resources --install-defaults`. If migrating from Linux/WSL, stop both gateways and copy the contents of the previous `d75gateway/resources/audio/` and `d75gateway/resources/hosts/` into the corresponding Windows folders. Include custom host override and upstream metadata files. Do not publish mutable local resources, history, local configurations or tokens. Voice pairs generated for RC1/RC2 can be reused without re-encoding. Windows uses inherited user-profile ACLs, not POSIX chmod. Keep the data directory in your own private profile, not on a shared drive. Restart the app after adding voice packs.
 
 The launcher does not install services, drivers, firewall rules or scheduled tasks. It does not require elevation for normal operation. Some Windows installations may display firewall or Bluetooth permission prompts; review them rather than granting unnecessary public network access. A working Windows Bluetooth Classic adapter and compatible driver, a paired radio, and internet access for reflector operation are still required.
 
 ## Commands (PowerShell)
 
 ```powershell
-.\D75Gateway.exe --version
+.\D75Gateway-CLI.exe --version
 .\D75Gateway.exe --setup
-.\D75Gateway.exe --console
-.\D75Gateway.exe --console-setup
-.\D75Gateway.exe --gui-check
-.\D75Gateway.exe --bluetooth-check
-.\D75Gateway.exe --bluetooth-check 00:11:22:33:44:55
-.\D75Gateway.exe --hosts --missing-only
-.\D75Gateway.exe --resources --install-defaults
-.\D75Gateway.exe --resources --check
-.\D75Gateway.exe --help
+.\D75Gateway-CLI.exe --console
+.\D75Gateway-CLI.exe --console-setup
+.\D75Gateway-CLI.exe --gui-check
+.\D75Gateway-CLI.exe --bluetooth-check
+.\D75Gateway-CLI.exe --bluetooth-check 00:11:22:33:44:55
+.\D75Gateway-CLI.exe --hosts --missing-only
+.\D75Gateway-CLI.exe --resources --install-defaults
+.\D75Gateway-CLI.exe --resources --check
+.\D75Gateway-CLI.exe --help
 ```
 
 The Bluetooth check without an address only creates a socket; with a real address it connects to RFCOMM channel 2 and closes it without sending audio or network traffic. Stop the gateway before checking an already paired radio. If no Bluetooth controller is present, the socket test may fail. Resource checking retains the stricter legacy checks for two English voice packs and all host lists, even when the launcher can run without speech.
@@ -68,7 +68,7 @@ The Bluetooth check without an address only creates a socket; with a real addres
 All normal gateway CLI options are also accepted, e.g. an independent local Echo test without network mode or installed voice packs:
 
 ```powershell
-.\D75Gateway.exe --callsign N0CALL --address 00:11:22:33:44:55 --allow-no-audio --run
+.\D75Gateway-CLI.exe --callsign N0CALL --address 00:11:22:33:44:55 --allow-no-audio --run
 ```
 
 Use your real callsign/address when testing. For an explicit persistent startup target, use the documented `--force-reflector` along with `--state-file` and `--reflector`; the launcher normally honors saved link intent, including explicit unlink. `--setup` opens the GUI and Settings without automatically starting the radio. `--console` and `--console-setup` preserve the older console workflow. Saved link intent is used only when Restore last link is enabled. For a corrupt launcher configuration, back up and remove only `config.local.json` to re-enter the setup wizard. A corrupt or non-private token should be replaced deliberately, not silently overwritten.
@@ -92,3 +92,5 @@ References:
 - https://pyinstaller.org/en/stable/
 
 Persistent history is enabled by default in network mode. The dashboard and exports remain loopback-only; see [history and privacy](history.md). Use normal CLI options including `--no-history`, `--history-days` and `--history-file` for explicit configurations.
+
+The graphical executable is linked as a GUI-subsystem PE file, not a console executable with a hidden window. Closing an unrelated terminal should not terminate it. `--minimized` starts the packaged GUI in the tray (or minimized if tray initialization is unavailable). Test both Explorer launch and launch from PowerShell/Windows Terminal, close that terminal, and confirm that an active gateway stays online. `D75Gateway-CLI.exe` intentionally remains attached to its console for diagnostics. Startup errors are recorded in `launcher-startup.log` under the private data folder; operational logs remain in `gateway.log`.

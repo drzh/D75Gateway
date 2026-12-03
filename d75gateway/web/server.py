@@ -66,13 +66,13 @@ def serve_web(control, bind, port, token):
             parsed = urlsplit(self.path)
             if parsed.path=='/': self.reply(200,WEB_HTML,True); return
             if parsed.path not in ('/api/status','/api/hosts','/api/history','/api/history/last-heard',
-                                   '/api/history/stats','/api/history/links','/api/history/export',
-                                   '/api/config','/api/devices'):
+                                   '/api/history/stats','/api/history/links','/api/history/export','/api/history/recent',
+                                   '/api/config','/api/devices','/api/host-overrides'):
                 self.reply(404,dict(error='not found')); return
             if not self.authorized(): return
             if parsed.path=='/api/status': self.reply(200,control.status()); return
-            if parsed.path in ('/api/config', '/api/devices'):
-                method = getattr(control, 'configuration' if parsed.path == '/api/config' else 'devices', None)
+            if parsed.path in ('/api/config', '/api/devices', '/api/host-overrides'):
+                method = getattr(control, {'/api/config':'configuration', '/api/devices':'devices', '/api/host-overrides':'overrides'}[parsed.path], None)
                 if method is None:
                     self.reply(404, dict(error='Managed launcher is not enabled')); return
                 try:
@@ -84,8 +84,16 @@ def serve_web(control, bind, port, token):
                 self.history_request(parsed); return
             q = parse_qs(parsed.query).get('q',[''])[0].upper()[:6]
             hosts = control.hosts.snapshot() if hasattr(control.hosts, 'snapshot') else control.hosts
-            names = [dict(name=n,protocol=hosts[n][0]) for n in sorted(hosts) if q in n][:80]
-            self.reply(200,dict(hosts=names))
+            prefix = parse_qs(parsed.query).get('protocol',[''])[0].upper()
+            if prefix not in ('','REF','XRF','DCS','XLX'):
+                self.reply(400,dict(error='Invalid protocol filter')); return
+            names = [dict(name=n,protocol=hosts[n][0]) for n in sorted(hosts) if q in n and n.startswith(prefix)]
+            try:
+                offset = int(parse_qs(parsed.query).get('offset',['0'])[0])
+                if not 0 <= offset <= 100000: raise ValueError()
+            except ValueError:
+                self.reply(400,dict(error='Invalid offset')); return
+            self.reply(200,dict(hosts=names[offset:offset+80], total=len(names), offset=offset))
         def history_request(self, parsed):
             history = getattr(control, 'history', None)
             if history is None:
@@ -97,7 +105,9 @@ def serve_web(control, bind, port, token):
                 if any(len(v) != 1 for v in parsed_query.values()):
                     raise ValueError('Duplicate history filter')
                 query = {k: v[0] for k, v in parsed_query.items()}
-                if parsed.path == '/api/history/export':
+                if parsed.path == '/api/history/recent':
+                    self.reply(200, history.recent_links())
+                elif parsed.path == '/api/history/export':
                     fmt = query.pop('format', 'csv')
                     if fmt not in ('csv', 'json'):
                         raise ValueError('Export format must be csv or json')
@@ -134,8 +144,10 @@ def serve_web(control, bind, port, token):
             try:
                 if self.headers.get_content_type()!='application/json': raise ValueError('JSON required')
                 n = int(self.headers.get('Content-Length','0'))
-                if not 0 < n <= 32768: raise ValueError('invalid body size')
+                if not 0 < n <= (262144 if self.path == '/api/command' else 32768): raise ValueError('invalid body size')
                 data=json.loads(self.rfile.read(n).decode('utf-8'))
+                if n > 32768 and (not isinstance(data, dict) or data.get('action') != 'host_import'):
+                    raise ValueError('invalid body size')
                 if bootstrap:
                     if (not isinstance(data, dict) or set(data) != {'ticket'} or
                         not control.consume_ticket(data['ticket'])):
@@ -149,7 +161,8 @@ def serve_web(control, bind, port, token):
                 elif self.path=='/api/settings':
                     self.reply(200,control.change_settings(data))
                 else:
-                    control.enqueue(data); self.reply(202,dict(queued=True))
+                    result = control.enqueue(data)
+                    self.reply(202, result or dict(queued=True))
             except (ValueError,TypeError,UnicodeError) as exc:
                 self.reply(400,dict(error=str(exc)))
             except (OSError, RuntimeError) as exc:
@@ -175,7 +188,7 @@ def render_dashboard():
     """Inline separately maintained assets without changing the v0.7 HTTP contract."""
     assets = Path(__file__).with_name('assets')
     html = (assets / 'dashboard.html').read_text(encoding='utf-8')
-    for name in ('dashboard.css', 'dashboard.js', 'management.js'):
+    for name in ('dashboard.css', 'dashboard.js', 'operations.js', 'management.js'):
         marker = '@@' + name.upper() + '@@'
         if html.count(marker) != 1:
             raise ValueError('Missing or duplicate dashboard asset marker: ' + name)

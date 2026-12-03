@@ -55,6 +55,10 @@ def load_multi_hosts(directory, xlx_protocol='auto'):
             proto = xlx_protocol
         address = tables[proto].get(name) or tables['dcs'].get(name) or tables['dextra'].get(name)
         entries[name] = (proto, address, PORTS[proto])
+    from d75gateway.host_overrides import read
+    for name, item in read(directory).items():
+        proto = item['protocol']
+        entries[name] = (proto, item['address'], PORTS[proto])
     if not entries:
         raise ValueError('No supported reflector entries in ' + str(directory))
     return entries
