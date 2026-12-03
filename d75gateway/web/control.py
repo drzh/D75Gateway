@@ -108,9 +108,16 @@ class WebControl:
         return dict(data, favorites=clean)
 
     def change_settings(self, data):
-        if not isinstance(data, dict) or not data or set(data) - {'ui_language','voice_language','voice_mode','favorites'}:
+        if not isinstance(data, dict) or not data or set(data) - {'ui_language','voice_language','voice_mode','favorites','favorites_expected'}:
             raise ValueError('invalid settings update')
         with self.settings_lock:
+            data = dict(data)
+            if 'favorites_expected' in data:
+                if 'favorites' not in data:
+                    raise ValueError('favorites_expected requires favorites')
+                expected = data.pop('favorites_expected')
+                if expected != self.settings['favorites']:
+                    raise ValueError('Favorites changed; refresh and try again')
             new = self.validate_settings(dict(self.settings, **data))
             self.settings = new
             if self.path:

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "d75gateway"
-version = "0.8.3"
+version = "0.8.4"
 description = "D-STAR Bluetooth gateway for the Kenwood TH-D75"
 readme = "README.md"
 requires-python = ">=3.7"

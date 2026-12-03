@@ -27,3 +27,5 @@
 
 - Track accepted asynchronous commands by task ID. Only report link completion on matching protocol acknowledgement, preview completion after local frame delivery, host completion after catalog application, and lifecycle completion at the actual worker transition. Retain terminal outcomes and distinguish timeout from eventual automatic recovery. Never make the GUI depend on a console or modify the timing hotfix.
 - Preserve the distinct GUI/CLI Windows PE subsystems and startup log fallback; auto-start must remain opt-in and update checking manual. Draft releases require asset-rights review before publication; do not overwrite published release assets.
+
+- Preserve the existing ordered favorites array; automatic display sorts and group filters must never overwrite manual order. Keep stale-client compare-and-swap checks. Density and sort preferences are browser-local. Do not infer QSO completion or missing TX correspondents when exporting history; ADIF RX reports are observations only.

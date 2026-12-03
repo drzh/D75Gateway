@@ -26,3 +26,6 @@ jobs:
       - run: node --check d75gateway/web/assets/dashboard.js
       - run: node --check d75gateway/web/assets/management.js
       - run: node --check d75gateway/web/assets/operations.js
+      - run: node --check d75gateway/web/assets/favorites.js
+      - run: node --check d75gateway/web/assets/i18n.js
+      - run: node tests/favorites_ui.js

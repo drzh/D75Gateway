@@ -1,6 +1,7 @@
 """Local-only QSO metadata history; SQLite I/O never runs in the radio loop."""
 
 from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
 import csv
 import io
@@ -108,6 +109,36 @@ def csv_export(rows):
         writer.writerow(safe)
     return out.getvalue()
 
+
+
+def adif_export(rows):
+    """Export RX observations, not inferred QSOs or unknown TX correspondents."""
+    from d75gateway import __version__
+
+    def field(name, value):
+        # ADI is ASCII; reject controls and tag delimiters in external values.
+        value = ''.join(c if 32 <= ord(c) < 127 and c not in '<>' else ' ' for c in str(value))
+        return '<{}:{}>{}'.format(name, len(value), value)
+
+    lines = ['D75Gateway RX observations; review before logging as a QSO.',
+             ' '.join([field('ADIF_VER', '3.1.3'), field('PROGRAMID', 'D75Gateway'),
+                       field('PROGRAMVERSION', __version__), '<EOH>'])]
+    for row in rows:
+        call = clean_callsign(row['callsign'])
+        if row['direction'] != 'RX' or call == 'UNKNOWN' or not re.fullmatch(r'[A-Z0-9]+(?:/[A-Z0-9]+)*', call):
+            continue
+        try:
+            start = datetime.fromtimestamp(row['started_at'], timezone.utc)
+            end = datetime.fromtimestamp(row['ended_at'], timezone.utc)
+        except (ValueError, OSError, OverflowError, TypeError):
+            continue
+        fields = [('CALL', call), ('QSO_DATE', start.strftime('%Y%m%d')),
+                  ('TIME_ON', start.strftime('%H%M%S')), ('QSO_DATE_OFF', end.strftime('%Y%m%d')),
+                  ('TIME_OFF', end.strftime('%H%M%S')), ('MODE', 'DIGITALVOICE'),
+                  ('SUBMODE', 'DSTAR'), ('PROP_MODE', 'INTERNET'), ('SWL', 'Y'),
+                  ('COMMENT', 'Observed RX stream via {}; not a confirmed QSO.'.format(row['target']))]
+        lines.append(' '.join(field(name, value) for name, value in fields) + ' <EOR>')
+    return '\n'.join(lines) + '\n'
 
 class HistoryStore:
     """Single bounded writer queue; read queries use separate read-only connections."""
@@ -243,6 +274,18 @@ class HistoryStore:
                 "SELECT target,max(time) AS time FROM link_event WHERE event IN ('linked','read_only') GROUP BY target ORDER BY time DESC LIMIT 20")]
         return dict(rows=rows)
 
+    def favorite_activity(self, targets):
+        """Bounded query of retained, successful link events for selected favorites."""
+        if len(targets) > 100 or any(not re.fullmatch(r'(REF|XRF|DCS|XLX)[0-9]{3}[A-Z]', t) for t in targets):
+            raise ValueError('Invalid favorite targets')
+        if not targets:
+            return []
+        sql = ("SELECT target,max(time) AS time,count(*) AS count FROM link_event "
+               "WHERE event IN ('linked','read_only') AND target IN (" + ','.join('?' for _ in targets) +
+               ') GROUP BY target ORDER BY target')
+        with closing(self._read()) as db:
+            return [dict(row) for row in db.execute(sql, targets)]
+
     def stats(self, query, now=None):
         where, params = _filter(query)
         now = time.time() if now is None else now
@@ -269,6 +312,7 @@ class HistoryReader:
     stats = HistoryStore.stats
     last_heard = HistoryStore.last_heard
     recent_links = HistoryStore.recent_links
+    favorite_activity = HistoryStore.favorite_activity
 
     def __init__(self, path, retention_days):
         self.path = Path(path).resolve()

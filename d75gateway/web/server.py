@@ -12,7 +12,7 @@ import sqlite3
 import threading
 
 from d75gateway.platform_io import IS_WINDOWS
-from d75gateway.history import csv_export
+from d75gateway.history import csv_export, adif_export
 
 class LimitedHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
@@ -37,10 +37,10 @@ def serve_web(control, bind, port, token):
         def setup(self):
             self.request.settimeout(5); super().setup()
         def log_message(self, *args): pass
-        def reply(self, status, obj, html=False, csv=False, attachment=None, truncated=False):
-            raw = obj.encode('utf-8') if html or csv else json.dumps(obj,ensure_ascii=False).encode('utf-8')
+        def reply(self, status, obj, html=False, csv=False, attachment=None, truncated=False, adif=False):
+            raw = obj.encode('utf-8') if html or csv or adif else json.dumps(obj,ensure_ascii=False).encode('utf-8')
             self.send_response(status)
-            self.send_header('Content-Type','text/html; charset=utf-8' if html else 'text/csv; charset=utf-8' if csv else 'application/json; charset=utf-8')
+            self.send_header('Content-Type','text/html; charset=utf-8' if html else 'text/csv; charset=utf-8' if csv else 'text/plain; charset=us-ascii' if adif else 'application/json; charset=utf-8')
             if attachment:
                 self.send_header('Content-Disposition', 'attachment; filename="' + attachment + '"')
                 self.send_header('X-History-Truncated', 'true' if truncated else 'false')
@@ -106,15 +106,28 @@ def serve_web(control, bind, port, token):
                     raise ValueError('Duplicate history filter')
                 query = {k: v[0] for k, v in parsed_query.items()}
                 if parsed.path == '/api/history/recent':
-                    self.reply(200, history.recent_links())
+                    if set(query) - {'favorites'}:
+                        raise ValueError('Invalid recent link filter')
+                    data = history.recent_links()
+                    if 'favorites' in query:
+                        data['favorites'] = history.favorite_activity(query['favorites'].split(',') if query['favorites'] else [])
+                    self.reply(200, data)
                 elif parsed.path == '/api/history/export':
                     fmt = query.pop('format', 'csv')
-                    if fmt not in ('csv', 'json'):
-                        raise ValueError('Export format must be csv or json')
+                    if fmt not in ('csv', 'json', 'adi'):
+                        raise ValueError('Export format must be csv, json or adi')
+                    if fmt == 'adi':
+                        # TX metadata has no known remote correspondent. Never invent one.
+                        if query.get('direction') == 'TX':
+                            raise ValueError('ADIF exports RX observations only; choose RX or all directions')
+                        query['direction'] = 'RX'
                     data = history.page(query, export=True)
                     if fmt == 'csv':
                         self.reply(200, csv_export(data['rows']), csv=True,
                                    attachment='d75gateway-history.csv', truncated=data['has_more'])
+                    elif fmt == 'adi':
+                        self.reply(200, adif_export(data['rows']), adif=True,
+                                   attachment='d75gateway-history.adi', truncated=data['has_more'])
                     else:
                         self.reply(200, data, attachment='d75gateway-history.json',
                                    truncated=data['has_more'])
@@ -144,9 +157,10 @@ def serve_web(control, bind, port, token):
             try:
                 if self.headers.get_content_type()!='application/json': raise ValueError('JSON required')
                 n = int(self.headers.get('Content-Length','0'))
-                if not 0 < n <= (262144 if self.path == '/api/command' else 32768): raise ValueError('invalid body size')
+                if not 0 < n <= (262144 if self.path == '/api/command' else 131072 if self.path == '/api/settings' else 32768): raise ValueError('invalid body size')
                 data=json.loads(self.rfile.read(n).decode('utf-8'))
-                if n > 32768 and (not isinstance(data, dict) or data.get('action') != 'host_import'):
+                if n > 32768 and not (isinstance(data, dict) and ((self.path == '/api/command' and data.get('action') == 'host_import') or
+                    (self.path == '/api/settings' and 'favorites' in data and 'favorites_expected' in data))):
                     raise ValueError('invalid body size')
                 if bootstrap:
                     if (not isinstance(data, dict) or set(data) != {'ticket'} or
@@ -188,7 +202,7 @@ def render_dashboard():
     """Inline separately maintained assets without changing the v0.7 HTTP contract."""
     assets = Path(__file__).with_name('assets')
     html = (assets / 'dashboard.html').read_text(encoding='utf-8')
-    for name in ('dashboard.css', 'dashboard.js', 'operations.js', 'management.js'):
+    for name in ('dashboard.css', 'i18n.js', 'dashboard.js', 'favorites.js', 'operations.js', 'management.js'):
         marker = '@@' + name.upper() + '@@'
         if html.count(marker) != 1:
             raise ValueError('Missing or duplicate dashboard asset marker: ' + name)

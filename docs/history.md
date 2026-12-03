@@ -40,3 +40,10 @@ Filters: `callsign`, `target` (six-character name or seven-character module), `d
 ## Real-time isolation
 
 The radio session only tracks metadata in memory and enqueues completed records with nonblocking bounded queue operations. A background writer owns a SQLite WAL connection, batches inserts, and performs retention. HTTP reads use independent read-only connections; no history SQL executes in the Bluetooth/UDP loop. Storage initialization or write failures are logged and do not disable radio operation. A full queue drops new records rather than delaying audio; the status reports dropped metadata and writer errors. Graceful shutdown attempts to drain the queue; abrupt termination, disk failure or an interrupted process can lose unfinished or uncommitted records. Do not treat this history as a guaranteed compliance log.
+
+
+## ADIF export (0.8.4)
+
+Choose **Export RX ADIF** in History. The authenticated `/api/history/export?format=adi` endpoint uses the selected callsign, reflector and date filters and the existing 10,000-row export bound. Select All directions or RX; TX-only is rejected. Only RX observations with a valid printable callsign are included, because the metadata does not identify the TX correspondent or confirm a two-way QSO. Review the output before importing it into a station log; do not submit observations for QSL or award credit as confirmed QSOs.
+
+The ADI file uses UTC start/end dates and times, `MODE=DIGITALVOICE`, `SUBMODE=DSTAR`, `PROP_MODE=INTERNET`, `SWL=Y`, and an explanatory comment. No RF band, frequency, grid, signal report, QSL or counterpart is inferred. The DSTAR submode is defined by the [ADIF specification](https://www.adif.org/318/ADIF_318.htm). CSV and JSON still export the original RX/TX stream metadata. Counts for **Most linked (history)** include retained `linked` and `read_only` events only and are not all-time totals if retention pruning is enabled.

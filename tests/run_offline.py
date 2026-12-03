@@ -43,7 +43,7 @@ def main():
                            cwd=str(ROOT), check=True)
         subprocess.run([sys.executable, '-m', 'd75gateway.voice_builder', '--self-test'],
                        cwd=str(ROOT), check=True)
-    subprocess.run([sys.executable, '-m', 'unittest', 'tests.voice_preview', 'tests.resources', 'tests.v080', 'tests.v080rc2', 'tests.windows_native', 'tests.v081', 'tests.v082', 'tests.v083'], cwd=str(ROOT), check=True)
+    subprocess.run([sys.executable, '-m', 'unittest', 'tests.voice_preview', 'tests.resources', 'tests.v080', 'tests.v080rc2', 'tests.windows_native', 'tests.v081', 'tests.v082', 'tests.v083', 'tests.v084'], cwd=str(ROOT), check=True)
     print('\nAll offline regression groups passed. No physical radio, public reflector or real TTS used.')
 
 

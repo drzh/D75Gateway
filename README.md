@@ -1,6 +1,6 @@
 # D75Gateway
 
-**Version 0.8.3** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
+**Version 0.8.4** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
 
 A lightweight D-STAR Bluetooth gateway for the Kenwood TH-D75. It runs on Linux with Python 3.7+ and a Bluetooth controller supporting classic RFCOMM. The core gateway uses only the Python standard library.
 
@@ -149,3 +149,14 @@ The repository excludes private radio captures, operator-specific callsign and M
 - A matching version tag builds the Windows package and wheel, generates checksums, and creates a draft release for maintainer review. See [release automation](docs/release.md).
 
 See [release notes](docs/release-notes-v0.8.3.md) for the scope and known validation limits.
+
+
+## Version 0.8.4 highlights
+
+- The responsive compact dashboard uses the available desktop width and a denser layout on all six pages. Use the density selector beside the language selector to switch to Comfortable; the preference is saved in the current browser.
+- The default Favorites sort is Manual. Drag a reflector or use move-to-top, up, down and move-to-bottom controls. The ordered list is saved with the existing Web settings, and survives restart, export and import. Filter by group to reorder only that group's slots. Clear the text filter before moving items. Automatic display sorts never replace the manual order.
+- Favorites can be sorted by name, recent link time, recorded successful link count or protocol. Counts are limited to retained local history; there is no external telemetry. When history is unavailable, usage sorting retains the manual order for equally ranked entries.
+- Export received stream observations as ADIF (`.adi`) with UTC timestamps, DIGITALVOICE/DSTAR and SWL marking. They are not confirmed two-way QSOs. CSV/JSON retain RX and TX metadata. See [history](docs/history.md).
+- English and Simplified Chinese translations are centralized in `web/assets/i18n.js`; runtime language and voice choices are unchanged.
+
+See [dashboard guide](docs/dashboard.md) and [v0.8.4 release notes](docs/release-notes-v0.8.4.md). The Windows and protocol layers, timing fix, bundled resources and local management security are preserved.

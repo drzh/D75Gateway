@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.4 — Compact dashboard and ordered favorites
+
+- Compact default dashboard with wider desktop layout, responsive grids, reduced spacing, sticky table headers and an optional Comfortable density. Browser-local display preferences persist without changing station settings.
+- Manual favorite order is stored using the existing ordered JSON array. Drag and drop, keyboard-accessible move buttons, group-scoped reorder, ordered imports, and in-place edits are supported. Compare-and-swap protects concurrent favorite mutations from stale browser snapshots.
+- Optional display sorting by name, protocol, recent links, and retained successful link count. No automatic sort modifies the stored manual order.
+- Added authenticated ADIF export of RX observations (UTC, DIGITALVOICE/DSTAR, SWL). TX-only exports are rejected because the counterpart is unknown. Existing CSV and JSON remain available.
+- Centralized the existing English and Simplified Chinese dictionaries. Added offline Python/Node regression coverage and release workflow checks. Kept default resources, task feedback, native Windows GUI/CLI separation and validated voice timing unchanged.
+- External callsign services, DXCC/country inference and additional translations are deferred. Browser interaction was checked with synthetic API responses; native Windows builds and hardware testing remain release validation tasks.
+
 ## 0.8.3 — Desktop lifecycle, task feedback and reflector management
 
 - Build separate windowed and console Windows executables. The graphical launcher no longer depends on an attached terminal. Provide safe standard streams, startup diagnostics, an original radio icon and file version information; retain the tray and explicit Exit behavior.

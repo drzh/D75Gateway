@@ -61,3 +61,17 @@ Validate the bundled defaults with `python -m d75gateway.resource_setup --instal
 Run `python -m tests.run_offline` and `node --check d75gateway/web/assets/operations.js` in addition to the other JavaScript checks. The new tests cover task state transitions, matching ACK/refusal, queued expiration, overlapping link commands, exact local playback completion/cancellation, failure cleanup, catalog application, stopped-instance edits, private HTTP status, no-console standard streams and mocked release version lookup.
 
 On native Windows, build both executables. The build checks the PE subsystem (2 for GUI, 3 for console), then waits for an actual windowed `--gui-check` smoke process. The maintainer should launch the GUI from Explorer and Windows Terminal, close the terminal while receiving a long stream, hide/restore the tray, stop/start without losing Web management, and explicitly exit. Verify the CLI still prints diagnostics, the optional login startup can be disabled, and the update check does not install anything. Test task updates while queued behind a real QSO, refusal, interruption, multiple concurrent browser operations, and host edits during active traffic.
+
+
+## Version 0.8.4 regression and UI checks
+
+```bash
+python3 -m tests.run_offline
+node tests/favorites_ui.js
+node --check d75gateway/web/assets/i18n.js
+node --check d75gateway/web/assets/favorites.js
+```
+
+The new Python tests exercise ordered settings persistence, stale-client conflict rejection, full-size authenticated favorite updates, successful-link history counts and UTC ADIF output. The Node checks exercise immutable display sorts, scoped moves, ordered imports, in-place edits and density preference. No npm dependency is needed. For optional real Chromium rendering with synthetic API responses, install Playwright in a development environment and run `python -m tests.browser_v084 --browser /path/to/chromium`. This does not test the live radio or live browser-to-gateway HTTP link; Python HTTP tests cover the latter API contract independently.
+
+Manually test the real authenticated dashboard at desktop and phone widths. Verify that dragging, top/up/down/bottom buttons, filtering and switching sort modes do not lose the saved order; refresh and restart the application; export and re-import the favorites array. Verify startup and stopped-state controls, both UI languages, all four voice options, task results, the Windows GUI/CLI split and sustained 20 ms receive pacing. Verify ADIF fields against your logbook import behavior, without submitting synthetic or receive-only records as confirmed QSOs.

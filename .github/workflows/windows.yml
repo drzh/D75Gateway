@@ -57,6 +57,9 @@ jobs:
           python -m tests.run_offline
           node --check d75gateway/web/assets/dashboard.js
           node --check d75gateway/web/assets/operations.js
+          node --check d75gateway/web/assets/favorites.js
+          node --check d75gateway/web/assets/i18n.js
+          node tests/favorites_ui.js
           node --check d75gateway/web/assets/management.js
       - uses: actions/download-artifact@v7
         with:
@@ -81,5 +84,5 @@ jobs:
             python -c 'import json; assert json.load(open("release-state.json"))["isDraft"], "Refusing to overwrite a published release"'
             gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --draft --title "D75Gateway $GITHUB_REF_NAME" --notes-file docs/release-notes-v0.8.3.md
+            gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --draft --title "D75Gateway $GITHUB_REF_NAME" --notes-file docs/release-notes-v0.8.4.md
           fi

@@ -109,3 +109,8 @@ The optional persistent history observer is attached to each recovery session. I
 ## Version 0.8.3 management additions
 
 `tasks.TaskBook` retains a bounded in-memory registry shared by the managed controller and attached WebControl. Queue application and protocol acknowledgement are distinct. Host worker callbacks report completion only after the runner applies the new catalog. Local playback tracks the exact queued frame list and EOT delivery. The management UI updates per-ID task rows through authenticated status polling. Task feedback is not a new protocol and never modifies the existing voice scheduling code. `host_overrides` stores an explicit JSON overlay under the runtime host directory, sharing the update lock; default data remains unchanged. The GUI bootloader is distinct from the console bootloader; `launcher.windowed_entry` provides safe standard streams and early error reporting.
+
+
+## Version 0.8.4 presentation and ordering
+
+The HTTP server inlines `i18n.js` before the views. `favorites.js` controls the display order and mutations of the existing schema-1 favorites array, so no database migration or station configuration rewrite is required. Manual moves retain the original entries and group membership. The authenticated settings API accepts an optional `favorites_expected` snapshot with a `favorites` update; comparison and persistence are serialized under the settings lock. Browser-local density and sort preferences never change the radio worker. `HistoryStore.favorite_activity` counts only retained successful link events for a bounded list of targets. ADIF serialization is a read-side transformation, not a new radio event or QSO detector.
