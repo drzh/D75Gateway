@@ -75,3 +75,15 @@ node --check d75gateway/web/assets/favorites.js
 The new Python tests exercise ordered settings persistence, stale-client conflict rejection, full-size authenticated favorite updates, successful-link history counts and UTC ADIF output. The Node checks exercise immutable display sorts, scoped moves, ordered imports, in-place edits and density preference. No npm dependency is needed. For optional real Chromium rendering with synthetic API responses, install Playwright in a development environment and run `python -m tests.browser_v084 --browser /path/to/chromium`. This does not test the live radio or live browser-to-gateway HTTP link; Python HTTP tests cover the latter API contract independently.
 
 Manually test the real authenticated dashboard at desktop and phone widths. Verify that dragging, top/up/down/bottom buttons, filtering and switching sort modes do not lose the saved order; refresh and restart the application; export and re-import the favorites array. Verify startup and stopped-state controls, both UI languages, all four voice options, task results, the Windows GUI/CLI split and sustained 20 ms receive pacing. Verify ADIF fields against your logbook import behavior, without submitting synthetic or receive-only records as confirmed QSOs.
+
+
+## Version 0.8.5 checks
+
+```bash
+node tests/reflector_combo_ui.js
+node tests/diagnostics_ui.js
+# Optional development dependency: Playwright + Chromium. No radio needed.
+python -m tests.browser_v085 --browser /path/to/chromium
+```
+
+The offline Python tests exercise real authenticated loopback catalog requests, same-size catalog changes and pagination. The optional Chromium test renders actual bundled assets with synthetic HTTP replies to check all three pickers, rapid typing, stale replies, module selection, keyboard interaction, manual input, catalog updates and mobile width. Physical Bluetooth, live reflectors and Windows frozen executables require separate validation.

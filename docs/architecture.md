@@ -114,3 +114,8 @@ The optional persistent history observer is attached to each recovery session. I
 ## Version 0.8.4 presentation and ordering
 
 The HTTP server inlines `i18n.js` before the views. `favorites.js` controls the display order and mutations of the existing schema-1 favorites array, so no database migration or station configuration rewrite is required. Manual moves retain the original entries and group membership. The authenticated settings API accepts an optional `favorites_expected` snapshot with a `favorites` update; comparison and persistence are serialized under the settings lock. Browser-local density and sort preferences never change the radio worker. `HistoryStore.favorite_activity` counts only retained successful link events for a bounded list of targets. ADIF serialization is a read-side transformation, not a new radio event or QSO detector.
+
+
+## Version 0.8.5 reflector selection and diagnostics
+
+`reflector_combo.js` is inlined before `management.js` and reuses the authenticated paged Hosts endpoint. It separates the six-character base name from the module suffix, combines local shortcuts with catalog results, debounces requests and rejects stale replies. The status snapshot includes a catalog content fingerprint, computed from the complete effective host mapping by the status reader rather than the radio event loop. The three controls share the same implementation and selection only changes the field. `diagnostics.js` consumes existing snapshots in the browser; it stores at most 60 samples in memory, and exports only explicit numeric and enumerated fields. Neither module sends new radio probes or changes session timing.

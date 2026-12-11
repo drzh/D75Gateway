@@ -3,6 +3,7 @@
 from collections import deque
 from pathlib import Path
 import json
+import hashlib
 import logging
 import os
 import queue
@@ -179,6 +180,8 @@ class WebControl:
                     system=self.monitor.status() if self.monitor else {},
                     history=self.history.status() if self.history else dict(enabled=False, available=False, error=self.history_error),
                     host_update=self.updater.status() if self.updater else dict(enabled=False),
+                    # Detect same-size catalog changes (including custom overrides).
+                    host_revision=hashlib.sha256(json.dumps(names, sort_keys=True).encode('utf-8')).hexdigest(),
                     host_count=len(names),
                     host_counts={prefix: sum(n.startswith(prefix) for n in names)
                                  for prefix in ('REF','XRF','DCS','XLX')})

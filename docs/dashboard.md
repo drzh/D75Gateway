@@ -18,3 +18,14 @@ The existing array order is retained on upgrade; there is no schema migration. N
 The name, protocol, recent-link and most-linked views are presentation-only. Switching back to Manual restores the saved order. Recent link time uses the retained local history and available current-session events; Most linked counts retained successful link events, including read-only confirmations. With no history, equally ranked entries remain in manual order. No external services are queried.
 
 If another browser changes the favorites before your save, the server rejects your stale update; refresh and retry. Reordering does not link or unlink a reflector. It is available while a configured managed gateway is stopped or running. A gateway transition temporarily disables editing. Existing token authentication and TX opt-in apply.
+
+
+## Editable reflector picker
+
+The Link target, Add Favorite target and Startup reflector field share an editable combo box. Type a full target such as `XLX002C`, a prefix such as `XLX`, or a numeric substring such as `002`. The popup filters current Hosts as you type and preserves the entered value when there is no match or the catalog is temporarily unavailable. Use the arrow button to open or close the popup. Clear the input to browse all entries, starting with saved favorites and recently linked targets.
+
+- Select a module A–Z using the module selector. A full typed target selects its exact module. Favorite and recent shortcuts keep their own module. The default module is A until another module is entered or selected.
+- Use Up/Down and Enter to choose a suggestion, Escape to close, or click/tap a row. Enter only selects a suggestion; it never connects. Click Link to connect, Add to save a favorite, or Save configuration to save the startup reflector.
+- Hosts results are paged (80 base names per page). The count describes catalog matches, not online modules. Up to 12 matching favorites and 12 recent links are included on the first page; exact duplicate targets are suppressed. Use the page buttons or type more characters to narrow the results.
+- Matching uses the current effective host catalog including local overrides. An open popup refreshes when the catalog changes, with a short input debounce and stale-response protection. An unlisted full target may still be typed; the existing link validation and resolution policy applies.
+- No list entry implies live availability, module availability or permission to transmit. Actual link confirmation remains in the task panel.

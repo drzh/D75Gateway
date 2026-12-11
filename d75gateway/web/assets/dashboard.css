@@ -96,3 +96,24 @@ th {position:sticky;top:0;background:var(--card);z-index:1}
     #historyFilters input[type=date] {max-width:100%}
 }
 @media (pointer:coarse) {button,input,select {min-height:44px}.move-button {min-width:44px}}
+
+/* Editable reflector picker, shared across the compact dashboard and station form. */
+.reflector-combo {position:relative;display:flex;align-items:stretch;gap:2px;min-width:0;flex:1 1 155px;max-width:100%}
+.reflector-combo .combo-input {width:100%;min-width:0;flex:1 1 0}
+.combo-toggle {flex:0 0 auto;min-width:30px;padding-inline:8px}
+.combo-popup {position:absolute;top:calc(100% + 3px);left:0;width:max(100%, 245px);max-width:calc(100vw - 30px);z-index:20;background:var(--bg);border:1px solid #52677b;border-radius:6px;box-shadow:0 8px 18px #0007;padding:5px}
+.combo-tools,.combo-pages {display:flex;align-items:center;gap:6px;justify-content:space-between}
+.combo-tools label {margin:0;font-size:12px}.combo-tools select {width:65px}
+.combo-list {max-height:min(33vh,260px);overflow-y:auto;overscroll-behavior:contain;margin:4px 0}
+.combo-option {display:flex;align-items:center;gap:6px;justify-content:space-between;padding:5px 6px;min-height:30px;cursor:pointer;border-radius:4px}
+.combo-option strong {white-space:nowrap;font-size:14px}.combo-option small {text-align:right;overflow-wrap:anywhere;min-width:0}
+.combo-option.active,.combo-option:hover {background:#304658;outline:1px solid var(--accent);outline-offset:-1px}
+.combo-info {font-size:12px;color:var(--muted);padding:2px 4px;overflow-wrap:anywhere}
+.combo-pages {margin-top:4px}.combo-pages button {flex:1}
+#favoritesPanel .reflector-combo {flex:0 1 150px}
+@media(max-width:650px){.combo-popup{width:100%;min-width:0;max-width:100%}.combo-option{min-height:44px}.combo-toggle{min-width:44px}#favoritesPanel .reflector-combo{flex:1 1 145px}}
+@media(pointer:coarse){.combo-option,.combo-toggle{min-height:44px}}
+
+.quality-charts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin:4px 0}
+.quality-charts > div {border:1px solid var(--border);padding:6px;border-radius:5px;min-width:0}
+.quality-charts svg {display:block;width:100%;height:70px;color:var(--accent)}

@@ -29,3 +29,7 @@ jobs:
       - run: node --check d75gateway/web/assets/favorites.js
       - run: node --check d75gateway/web/assets/i18n.js
       - run: node tests/favorites_ui.js
+      - run: node --check d75gateway/web/assets/reflector_combo.js
+      - run: node tests/reflector_combo_ui.js
+      - run: node --check d75gateway/web/assets/diagnostics.js
+      - run: node tests/diagnostics_ui.js

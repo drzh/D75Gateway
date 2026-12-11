@@ -1,6 +1,6 @@
 # D75Gateway
 
-**Version 0.8.4** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
+**Version 0.8.5** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
 
 A lightweight D-STAR Bluetooth gateway for the Kenwood TH-D75. It runs on Linux with Python 3.7+ and a Bluetooth controller supporting classic RFCOMM. The core gateway uses only the Python standard library.
 
@@ -160,3 +160,13 @@ See [release notes](docs/release-notes-v0.8.3.md) for the scope and known valida
 - English and Simplified Chinese translations are centralized in `web/assets/i18n.js`; runtime language and voice choices are unchanged.
 
 See [dashboard guide](docs/dashboard.md) and [v0.8.4 release notes](docs/release-notes-v0.8.4.md). The Windows and protocol layers, timing fix, bundled resources and local management security are preserved.
+
+
+## Version 0.8.5 highlights
+
+- Type a reflector directly or use the editable dropdown on the dashboard, Favorites form and startup configuration. Suggestions filter case-insensitively as you type; partial names, numeric substrings and full targets with module letters are supported. Favorites and recent successful links appear before paged current Hosts matches. Selecting a suggestion fills the field only; use Link, Add or Save explicitly.
+- Choose a module from A–Z in the dropdown. Catalog entries do not establish that a reflector or a module is online. Unlisted full targets can still be entered manually and use the existing resolver and validation path.
+- The dropdown refreshes when the runtime Hosts catalog changes, even if the number of entries stays the same. Older search responses cannot replace newer results.
+- System provides browser-local recent buffer/jitter charts, passive Bluetooth guidance and an allowlisted diagnostic JSON export. No credentials, callsigns, addresses, free-form logs or history records are exported. No external telemetry or new runtime dependencies.
+
+See [dashboard guide](docs/dashboard.md), [monitoring](docs/monitoring.md) and [v0.8.5 release notes](docs/release-notes-v0.8.5.md).

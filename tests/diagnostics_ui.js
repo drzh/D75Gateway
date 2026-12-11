@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('assert');
+const {series,report}=require('../d75gateway/web/assets/diagnostics.js');
+const s=series(), fixture={version:'0.8.5',callsign:'PRIVATECALL',target:'PRIVATEHOST',bluetooth:true,uptime:10,task_epoch:'private-id',managed:{phase:'running',config:{address:'PRIVATE-MAC',token:'PRIVATE-TOKEN'}},system:{os:'Windows',process_cpu_pct:2,path:'PRIVATEPATH'},network_metrics:{buffer_depth:5,jitter_ms:3,frame_interval_ms:20,overruns:0,other:'PRIVATE'},logs:[{message:'PRIVATELOG'}]};
+s.add(fixture,0);s.add(fixture,1000);assert.strictEqual(s.values().length,1);s.add(fixture,2000);assert.strictEqual(s.values().length,2);
+for(let i=2;i<100;i++)s.add(fixture,i*2000);assert.strictEqual(s.values().length,60);
+const data=report(fixture,s.values());assert(!JSON.stringify(data).includes('PRIVATE'));assert(!JSON.stringify(data).includes('private-id'));assert.strictEqual(data.network.buffer_depth,5);assert.strictEqual(data.quality_samples.length,60);
+s.add({...fixture,uptime:0},202000);assert.strictEqual(s.values().length,1);s.add({...fixture,managed:{phase:'stopped'}},204000);assert.strictEqual(s.values().length,0);
+assert.strictEqual(report({...fixture,version:'PRIVATE',network_metrics:{buffer_depth:Infinity}},[]).version,null);assert.strictEqual(report({...fixture,network_metrics:{buffer_depth:Infinity}},[]).network.buffer_depth,null);
+console.log('PASS: bounded quality samples, restart reset and allowlisted diagnostic export');

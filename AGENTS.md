@@ -29,3 +29,5 @@
 - Preserve the distinct GUI/CLI Windows PE subsystems and startup log fallback; auto-start must remain opt-in and update checking manual. Draft releases require asset-rights review before publication; do not overwrite published release assets.
 
 - Preserve the existing ordered favorites array; automatic display sorts and group filters must never overwrite manual order. Keep stale-client compare-and-swap checks. Density and sort preferences are browser-local. Do not infer QSO completion or missing TX correspondents when exporting history; ADIF RX reports are observations only.
+
+- Keep the editable reflector picker shared across the three fields. Selecting a candidate only populates the field; preserve explicit Link/Add/Save and the existing resolver. Filter against current effective Hosts, cap results, reject stale asynchronous replies, and never imply that module choices are live. Browser quality samples are bounded and ephemeral. Diagnostic exports must use an explicit allowlist of numeric/status fields; exclude all private free-form content and never upload automatically.

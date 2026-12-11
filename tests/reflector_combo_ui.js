@@ -1,0 +1,22 @@
+'use strict';
+const assert=require('assert');
+const {queryParts,candidateRows}=require('../d75gateway/web/assets/reflector_combo.js');
+const hosts=[{name:'REF002',protocol:'dplus'},{name:'XLX002',protocol:'dcs'},{name:'DCS002',protocol:'dcs'},{name:'XRF002',protocol:'dextra'},{name:'REF030',protocol:'dplus'}];
+const fav=[{target:'XLX002C',note:'China'},{target:'REF030C',note:'Example'}];
+const recent=[{target:'REF030C'},{target:'REF002B'}];
+const rows=(q,m='A',offset=0)=>candidateRows(q,m,hosts,fav,recent,offset);
+const values=r=>r.map(x=>x.target);
+assert.deepStrictEqual(queryParts(' xlx002c '),{query:'XLX002C',base:'XLX002',module:'C'});
+assert.deepStrictEqual(queryParts('002C'),{query:'002C',base:'002',module:'C'});
+assert.deepStrictEqual(queryParts('xl'),{query:'XL',base:'XL',module:null});
+assert.deepStrictEqual(values(rows('xlx002c')),['XLX002C']);
+assert.deepStrictEqual(values(rows('002C')),['XLX002C','REF002C','DCS002C','XRF002C']);
+assert.deepStrictEqual(values(rows('002','B')),['XLX002C','REF002B','XLX002B','DCS002B','XRF002B']);
+assert.deepStrictEqual(values(rows('ref030','D')),['REF030C','REF030D']);
+assert.deepStrictEqual(values(rows('', 'A')).slice(0,3),['XLX002C','REF030C','REF002B']);
+assert.strictEqual(rows('unknown').length,0);
+assert.strictEqual(rows('ref030c')[0].source,'comboFavorite');
+assert.strictEqual(rows('ref030c', 'A',80)[0].source,'comboCatalog');
+assert.strictEqual(rows('A').length,0); // match names, not an implied module A
+assert.strictEqual(candidateRows('', 'A',[{name:'<script>'}],[],[]).length,0);
+console.log('PASS: reflector query normalization, module selection, shortcuts, deduplication, paging and invalid names');

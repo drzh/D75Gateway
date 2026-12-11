@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.5 — Editable reflector selection and local diagnostics
+
+- Replace the native datalist with a shared editable, searchable reflector picker for Link, Favorites and startup configuration. Case-insensitive prefix/substring filtering, exact module selection, favorite and recent shortcuts, paged current Hosts, mouse/keyboard/touch selection and manual entry are supported. Selection does not issue a radio command.
+- Refresh open pickers after catalog changes including same-size overrides; ignore stale search replies. Retain compact layout, manual favorite order and existing authentication.
+- Add browser-local bounded buffer/jitter samples, passive Bluetooth troubleshooting guidance and a diagnostic JSON export that excludes private free-form fields. No additional network services, probes or runtime dependencies.
+- Add HTTP, JavaScript and rendered Chromium regression coverage. Preserve Windows GUI/CLI packaging, bundled assets, voice timing, protocol handling and draft release automation. External callsign lookup, country inference, additional languages and persistent quality history remain deferred.
+
 ## 0.8.4 — Compact dashboard and ordered favorites
 
 - Compact default dashboard with wider desktop layout, responsive grids, reduced spacing, sticky table headers and an optional Comfortable density. Browser-local display preferences persist without changing station settings.

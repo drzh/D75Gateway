@@ -202,7 +202,7 @@ def render_dashboard():
     """Inline separately maintained assets without changing the v0.7 HTTP contract."""
     assets = Path(__file__).with_name('assets')
     html = (assets / 'dashboard.html').read_text(encoding='utf-8')
-    for name in ('dashboard.css', 'i18n.js', 'dashboard.js', 'favorites.js', 'operations.js', 'management.js'):
+    for name in ('dashboard.css', 'i18n.js', 'dashboard.js', 'favorites.js', 'operations.js', 'reflector_combo.js', 'diagnostics.js', 'management.js'):
         marker = '@@' + name.upper() + '@@'
         if html.count(marker) != 1:
             raise ValueError('Missing or duplicate dashboard asset marker: ' + name)
