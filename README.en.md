@@ -2,11 +2,11 @@
 
 # D75Gateway
 
-**Version 0.8.6** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
+**Version 0.8.7** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
 
 A lightweight D-STAR Bluetooth gateway for the Kenwood TH-D75. It runs on Linux with Python 3.7+ and a Bluetooth controller supporting classic RFCOMM. The core gateway uses only the Python standard library.
 
-D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; The maintainer reports successful native RFCOMM and uninterrupted receive audio with the 0.8.1 timing hotfix. The maintainer reports that v0.8.5 passed hardware testing; v0.8.6 still requires its own native build and radio validation. macOS is not supported.
+D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; The maintainer reports successful native RFCOMM and uninterrupted receive audio with the 0.8.1 timing hotfix. The maintainer reports that v0.8.5 passed hardware testing; v0.8.7 still requires its own native build and radio validation. macOS is not supported.
 
 ## Features
 
@@ -173,10 +173,16 @@ See [dashboard guide](docs/dashboard.en.md) and [v0.8.4 release notes](docs/rele
 
 See [dashboard guide](docs/dashboard.en.md), [monitoring](docs/monitoring.en.md) and [v0.8.5 release notes](docs/release-notes-v0.8.5.en.md).
 
+## Version 0.8.7 highlights
+
+- The Overview shows the accepted current D-STAR speaker, MY2 suffix, RX/TX/idle, stream start and elapsed time, accepted voice frames, reflector, destination and routing. It works with persistent history disabled and clears on stream termination/loss. Local Echo/announcements are not network conversations.
+- Android Preview source and an ARM64 debug APK build workflow use Kotlin, Chaquopy 17.2 and embedded Python 3.13 on Android 10+. A local WebView reuses the existing dashboard. This foreground-only preview requires explicit start and still needs an actual build and physical TH-D75 validation.
+- See [v0.8.7 release notes](docs/release-notes-v0.8.7.en.md) and [Android Preview](docs/android.en.md).
+
 ## Version 0.8.6 highlights
 
 - Both language options are always visible. A fresh installation defaults to Simplified Chinese; a valid saved preference is retained on upgrade. The managed application stores the choice independently of station and voice preferences in `ui-language.json`, including before station setup. Direct CLI Web mode defaults to `DATA_DIR/web.json` for saved Web settings.
 - Documentation and release notes are bilingual, with reciprocal language links.
-- The radio runner accepts an injectable transport; the desktop backend still uses native RFCOMM channel 2 and the validated Windows timing path. Android is a roadmap target, not a supported APK in this release. See [Android roadmap](docs/android.en.md).
+- The radio runner accepts an injectable transport; the desktop backend still uses native RFCOMM channel 2 and the validated Windows timing path. At v0.8.6 Android was a roadmap target, not a supported APK. See [Android roadmap](docs/android.en.md).
 
 See the [v0.8.6 release notes](docs/release-notes-v0.8.6.en.md).

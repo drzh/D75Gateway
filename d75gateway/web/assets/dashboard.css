@@ -125,3 +125,11 @@ th {position:sticky;top:0;background:var(--card);z-index:1}
 .language-switch button:last-child {border-radius:0 5px 5px 0;margin-left:-1px}
 .language-switch button[aria-pressed="true"] {background:var(--accent);color:#0c2420;border-color:var(--accent);font-weight:650;position:relative;z-index:1}
 .language-switch button:focus-visible {z-index:2}
+
+/* Live stream metadata, distinct from completed history and local audio. */
+.now-talking .line {margin-bottom:4px} .now-talking h2{margin:0}
+.talk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:4px 10px}
+.talk-grid small,.talk-grid strong{display:block;overflow-wrap:anywhere}
+.talk-grid #talkCall{display:inline;font-size:1.45rem} .talk-identity{min-width:0}
+.talk-mode[data-mode="rx"]{color:#83dfc2} .talk-mode[data-mode="tx"]{color:#ff9292}
+#talkRouting,#talkLast{display:block;margin-top:3px;overflow-wrap:anywhere}

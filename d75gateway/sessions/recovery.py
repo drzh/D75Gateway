@@ -47,6 +47,7 @@ class RecoverySession(MultiSession):
             if self.history:
                 self.history.end('TX', now, 'link_lost')
             self.tx_id = None
+            self.live_tx = None
             self.end_network_rx(now, 'link_lost')
         else:
             super().state_change(state, target, now)

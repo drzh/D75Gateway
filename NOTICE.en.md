@@ -23,3 +23,7 @@ The maintainer supplied `audio.zip` and `hosts.zip` and requested their inclusio
 ## Windows launcher dependencies (v0.8.2)
 
 The Windows executable uses Python Tkinter with Tcl/Tk, and bundles pystray and Pillow for optional tray support. The build collects available dependency license files, including six where installed. Review the generated notices and applicable redistribution terms before distribution. No new mandatory third-party package is required by the gateway core.
+
+## Android Preview build dependencies
+
+The Android project uses Kotlin, Android Gradle Plugin, Chaquopy 17.2 and embedded CPython 3.13. See [Chaquopy](https://chaquo.com/chaquopy/) and [its source and licensing](https://github.com/chaquo/chaquopy). Review runtime and dependency notices and bundled asset redistribution rights before publishing any debug or release APK.

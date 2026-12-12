@@ -1,0 +1,33 @@
+name: Android Preview APK
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  android-arm64:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: SDK platform
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Shared regression
+        run: python -m tests.run_offline
+      - name: Build debug-signed ARM64 preview
+        run: bash scripts/build_android.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: D75Gateway-Android-arm64-preview
+          path: dist/D75Gateway-Android-arm64-preview.apk
+          if-no-files-found: error

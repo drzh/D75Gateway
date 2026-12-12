@@ -1,4 +1,4 @@
-"""Radio transport contract for desktop and future native mobile adapters.
+"""Radio transport contract for desktop and native mobile adapters.
 
 This module intentionally imports no Android, Java, Bluetooth or GUI libraries.
 The runner is the only owner of a connected stream. Platform implementations

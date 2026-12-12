@@ -19,3 +19,6 @@ Object.assign(words.zh_CN,{comboUnverified:'在线状态未验证',qualitySample
 
 Object.assign(words.en_US,{accessToken:'Access token',languageSaved:'Language preference saved.',languageNotSaved:'Language preference was not saved permanently.'});
 Object.assign(words.zh_CN,{accessToken:'访问令牌',languageSaved:'语言设置已保存。',languageNotSaved:'语言设置未持久化保存。'});
+
+Object.assign(words.zh_CN,{nowTalking:'实时通联',talkSource:'当前讲话者',talkDestination:'目标呼号',talkDuration:'持续时间',talkStarted:'开始时间',talkLast:'上次接收',talkStale:'状态不可用',talkLocal:'本地操作'});
+Object.assign(words.en_US,{nowTalking:'Now Talking',talkSource:'Current speaker',talkDestination:'Destination',talkDuration:'Duration',talkStarted:'Started',talkLast:'Last heard',talkStale:'Status unavailable',talkLocal:'Local activity'});

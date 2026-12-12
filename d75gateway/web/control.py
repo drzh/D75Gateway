@@ -56,7 +56,7 @@ class WebControl:
         self.recent = deque(maxlen=20)
         self.snapshot = dict(bluetooth=False, link_state='idle', target=None, desired=None,
                              confirmed=None, protocol=None, tx_allowed=False, activity='idle',
-                             state_dirty=False, uptime=0)
+                             state_dirty=False, uptime=0, current_station=None)
         self.started, self.next_snapshot = monotonic(), 0
         self.settings = dict(schema=1, callsign=callsign, ui_language=ui_language,
                              voice_language=language, voice_mode='full', favorites=[])
@@ -161,11 +161,12 @@ class WebControl:
         info = dict(bluetooth=s is not None, desired=store.desired, confirmed=store.last_confirmed,
                     link_state=s.link.state if s else ('refused' if store.refused else 'idle'),
                     target=s.link.target if s and s.link.linked else None,
-                    protocol=s.link.protocol if s and s.link.target else None,
+                    protocol=getattr(s.link, 'protocol', 'dplus') if s and s.link.target else None,
                     tx_allowed=bool(s and s.enable_tx and s.link.state=='rw'),
                     activity=('tx' if s and s.tx_id is not None else 'rx' if s and s.rx_id is not None else
                               'local' if s and (s.receiving or s.playing or s.queued) else 'idle'),
                     state_dirty=store.dirty, uptime=int(now-self.started),
+                    current_station=s.current_station(now) if s and hasattr(s, 'current_station') else None,
                     network_metrics=self.metrics.snapshot(now, len(s.rx_buf) if s else 0) if self.metrics else {})
         with self.lock:
             if info['target'] and info['target'] != self.snapshot.get('target'):

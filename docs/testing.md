@@ -40,8 +40,12 @@ python3 -m tests.browser_v086 --browser /path/to/chromium
 3. 新数据目录、offline 启动自带目标，四套语音、旧 bank、fallback 和中文紧凑试听。实际 Hosts 在备份副本中测试来源、回退、覆盖、失败、部分可用目录和在线更新不中断；区分周期关闭与 fully offline。
 4. 验证鉴权、所有六页、首次配置、语言先选 English 并持久化，刷新、停止/启动、退出应用重启后保留；选择中文再重复。确认界面与语音独立、快速切换、有效旧偏好、写失败提示。手机/桌面布局、收藏/筛选、导入导出、RX ADIF、异步结果与诊断。
 5. Windows Actions 运行完整离线测试并构建 GUI/CLI，检查 PE subsystem、实际无独立 Python 的电脑；Explorer 与 Terminal 启动、关闭 Terminal、托盘/Exit、登录启动取消、手动更新、蓝牙诊断、启停与历史。不把 smoke test 当实际通联证明。
-6. Android 先按 [路线](android.md) 验证 public BluetoothSocket 与原生字节流、锁屏及真实通联；v0.8.6 无 APK。
+6. Android 先按 [路线](android.md) 验证 public BluetoothSocket 与原生字节流、锁屏及真实通联；v0.8.7 Preview 仍需 APK 构建和实测，锁屏留待 Beta。
 
 ## 提交和发布
 
 聚焦变更、记录兼容影响、双语文档同步、核查私有信息与授权。主分支 CI 通过后按 [自动发布](release.md) 创建匹配版本 tag，审查草稿及真实硬件结果后发布。完整历史测试细项见英文版。
+
+## v0.8.7 专项
+
+运行 `python -m unittest tests.v087`、`python -m tests.browser_v087 --browser /path/to/chromium`。验证 RX/TX/空闲、后缀、独立快照、流超时/溢出、错误模块/重复帧、历史关闭、模拟 native bridge 的分段读取、UDP 就绪、取消、EOF、错误及本地 Echo。Chromium 使用模拟 API；真实 Android 仍需 [APK 构建与电台测试](android.md)。

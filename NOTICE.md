@@ -18,6 +18,10 @@ D75Gateway 是独立 Python 网关实现，参考公开协议/实现：
 
 ## Windows 构建依赖
 
-Windows EXE 嵌入 CPython，并采用 PyInstaller；Tkinter/Tcl/Tk、pystray、Pillow 用于启动器及可选托盘。构建会收集可用的许可/通知文件（含适用时的 six）。请审查相应原始许可及 PyInstaller bootloader 例外。核心不增加强制第三方运行包。Android 尚未打包，未来需另行审查 Chaquopy、Android 运行时和资源授权。
+Windows EXE 嵌入 CPython，并采用 PyInstaller；Tkinter/Tcl/Tk、pystray、Pillow 用于启动器及可选托盘。构建会收集可用的许可/通知文件（含适用时的 six）。请审查相应原始许可及 PyInstaller bootloader 例外。核心不增加强制第三方运行包。Android Preview 构建尚未验证，需另行审查依赖和资源授权。
 
 本页为中文说明，不替代第三方原始法律文本；完整英文声明见 [NOTICE.en.md](NOTICE.en.md)。
+
+## Android Preview 构建依赖
+
+Android 工程使用 Kotlin、Android Gradle Plugin、Chaquopy 17.2 与嵌入 CPython 3.13。参见 [Chaquopy](https://chaquo.com/chaquopy/) 与 [其源代码及许可](https://github.com/chaquo/chaquopy)。Debug 签名构建仅用于测试，发布前需审查运行时、依赖许可通知及上述默认资产分发授权。

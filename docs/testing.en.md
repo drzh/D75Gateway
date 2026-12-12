@@ -93,3 +93,7 @@ The offline Python tests exercise real authenticated loopback catalog requests, 
 ## Version 0.8.6 checks
 
 Run `python -m unittest tests.v086` and optionally `python -m tests.browser_v086 --browser /path/to/chromium`. Test fresh setup, legacy preferences, authenticated writes, failed writes, rapid switching and a full application restart. The injectable transport test uses a non-selectable synthetic stream over a socketpair, not Android or Bluetooth hardware. The desktop connection, 50 ms header gap and 20 ms cadence need physical regression. Run `python scripts/check_docs.py` to validate paired documents and relative links.
+
+## Version 0.8.7 checks
+
+Run `python -m unittest tests.v087` and optionally `python -m tests.browser_v087 --browser /path/to/chromium`. Cover live RX/TX/idle, suffix, detached snapshots, timeouts/overrun, invalid module and duplicate frames, disabled history, simulated native partial reads, UDP readiness, cancellation/EOF/errors and local Echo through the shared runner. Chromium uses synthetic API responses. See [Android build and physical checks](android.en.md).

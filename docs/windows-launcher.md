@@ -8,4 +8,4 @@ Open Dashboard/Settings 通过短期一次性票据打开浏览器，Copy token 
 
 托盘可用时关闭窗口隐藏，恢复后选择 Exit 正常结束；托盘不可用时关闭窗口将退出。GUI 无控制台；`D75Gateway-CLI.exe` 保留 CLI。`--console`、`--console-setup` 为旧命令模式；GUI `--setup` 不自动启动，`--gui-check` 为构建 smoke test。
 
-Start with Windows 仅明确勾选时写用户 Run 项，使用 `--minimized`；取消移除，移动 EXE 后需重新启用。Check for Updates 手动通过 GitHub HTTPS stable release 查询，仅提供打开网页，不自动下载/安装。COM/SPP 不是第二后端，仍用 RFCOMM channel 2。实际 v0.8.6 EXE 和 TH-D75 回归仍需进行。[Windows](windows.md) · [配置](configuration.md)
+Start with Windows 仅明确勾选时写用户 Run 项，使用 `--minimized`；取消移除，移动 EXE 后需重新启用。Check for Updates 手动通过 GitHub HTTPS stable release 查询，仅提供打开网页，不自动下载/安装。COM/SPP 不是第二后端，仍用 RFCOMM channel 2。实际 v0.8.7 EXE 和 TH-D75 回归仍需进行。[Windows](windows.md) · [配置](configuration.md)

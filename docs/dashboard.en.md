@@ -35,3 +35,7 @@ The Link target, Add Favorite target and Startup reflector field share an editab
 ## Interface language
 
 Click **简体中文** or **English** in the header. The selected button is highlighted and has `aria-pressed=true`. Labels and controls update immediately, including the setup wizard and task status labels; original free-form errors and logs remain as emitted. Before login the browser can stage a choice; authentication is required to save it on the gateway. The managed preference is independent of favorites, callsign and voice packs, and survives a restart. A failed write is reported and the confirmed preference is restored.
+
+## Now Talking (v0.8.7)
+
+Overview displays the accepted network D-STAR header: MYCALL, MY2, YOUR, RPT1/RPT2, reflector and protocol, start time, elapsed time and voice-frame count (accepted RX frames excluding gap-fill, successfully submitted TX frames). The existing polling interval is about two seconds; short transmissions may only appear in Last Heard/history. The current card clears after RX playback drains, timeout, loss/unlink or worker stop, and reports unavailable after a status request fails. TX shows the local callsign; CQ is not a confirmed private QSO. Local Echo/announcements are not network transmissions. Last Heard is separate recent RX metadata and can include the current speaker. The card is independent of persistent history and makes no external callsign lookup.

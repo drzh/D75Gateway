@@ -1,6 +1,7 @@
 """REF and multi-protocol radio/network session state machines."""
 
 from collections import deque
+from time import time as wall_time
 import re
 import secrets
 from d75gateway.platform_io import monotonic, next_voice_due
@@ -32,9 +33,28 @@ class RefSession(Session):
         self.rx_end_reason = 'end'
         self.metrics = None
         self.history = None  # Optional in-memory observer, installed by the runner.
+        self.live_rx = self.live_tx = None  # Independent of persistent history.
         self.last_report = None
         self.status_pending = None
         self.status_frames = None
+
+    def _live_stream(self, body, direction, now):
+        # D-STAR header: flags, RPT2, RPT1, YOUR, MY, MY2. No slow data.
+        def field(start, stop):
+            return body[start:stop].decode('ascii', errors='replace').strip()
+        return dict(direction=direction, callsign=field(27, 35), suffix=field(35, 39),
+                    destination=field(19, 27), rpt1=field(11, 19), rpt2=field(3, 11),
+                    reflector=self.link.target, protocol=getattr(self.link, 'protocol', 'dplus'),
+                    started_at=wall_time(), started_monotonic=now, voice_frames=0)
+
+    def current_station(self, now):
+        # Only the runner reads/mutates session state. Publish a detached snapshot.
+        record = self.live_tx if self.tx_id is not None else self.live_rx if self.rx_id is not None else None
+        if record is None or not self.link.linked or record['reflector'] != self.link.target:
+            return None
+        result = dict(record)
+        result['elapsed_seconds'] = round(max(0., now - result.pop('started_monotonic')), 1)
+        return result
 
     def say(self, event, reflector, now):
         super().say(event, reflector, now)
@@ -68,6 +88,7 @@ class RefSession(Session):
             if self.history:
                 self.history.end('TX', now, 'link_lost')
             self.tx_id = None
+            self.live_tx = None
             self.end_network_rx(now, 'link_lost')
         if state in ('rw', 'ro'):
             self.last_report = 'linked'
@@ -86,6 +107,7 @@ class RefSession(Session):
                 self.last_report = 'notlinked'
 
     def end_network_rx(self, now=None, reason='interrupted'):
+        self.live_rx = None
         if self.history:
             self.history.end('RX', monotonic() if now is None else now, reason)
         if self.rx_id is not None and self.rx_header is None:
@@ -101,6 +123,7 @@ class RefSession(Session):
             self.history.end('TX', now, reason)
         stream = self.tx_id
         self.tx_id = None
+        self.live_tx = None
         if stream is not None and self.link.state == 'rw':
             self.link.send(tx_end(stream, self.tx_seq), now)
             self.log('Network TX end')
@@ -127,6 +150,7 @@ class RefSession(Session):
             if not self.link.send(hdr, now):
                 break
         if self.tx_id is not None:
+            self.live_tx = self._live_stream(hdr[17:56], 'TX', now)
             if self.history:
                 self.history.begin('TX', self.callsign, self.link.target,
                                    getattr(self.link, 'protocol', 'dplus'), now)
@@ -159,6 +183,8 @@ class RefSession(Session):
                                 continue
                         if self.link.send(tx_voice(sid, seq, packet[3:]), now):
                             self.tx_seq, self.tx_last = (seq + 1) % 21, now
+                            if self.live_tx is not None:
+                                self.live_tx['voice_frames'] += 1
                             if self.history:
                                 self.history.voice('TX')
                             if self.metrics:
@@ -216,6 +242,7 @@ class RefSession(Session):
             self.rx_buf.clear()
             if self.metrics:
                 self.metrics.reset_stream()
+            self.live_rx = self._live_stream(value, 'RX', now)
             source = value[27:35].decode('ascii', errors='replace').strip()
             if self.history:
                 self.history.begin('RX', source, self.link.target,
@@ -238,6 +265,8 @@ class RefSession(Session):
                         self.rx_buf.append(frame(0x11, SILENCE + (SYNC if n == 0 else NULL_SLOW)))
                 self.rx_next_seq = (seq + 1) % 21
                 self.rx_buf.append(frame(0x11, payload))
+                if self.live_rx is not None:
+                    self.live_rx['voice_frames'] += 1
                 if self.history:
                     self.history.voice('RX')
                 if self.metrics:

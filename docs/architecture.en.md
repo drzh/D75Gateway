@@ -125,3 +125,7 @@ The HTTP server inlines `i18n.js` before the views. `favorites.js` controls the 
 ## Version 0.8.6 language and platform boundaries
 
 `ui_preferences.LanguagePreference` is owned by the managed controller and uses atomic JSON writes in authenticated HTTP workers. The preference is independent of station and voice settings, with migration from a valid legacy `web.json`. The public login HTML contains only an allowlisted two-value language flag. `radio_transport.RadioTransport` defines validation, ownership, competing-service checks, connect/close, readiness and device listing. The default `runner.DesktopRadioTransport` uses the prior desktop socket and lock APIs; injected implementations need not expose a file descriptor. `managed_app.application(..., radio_transport=...)` passes the adapter to the same worker. This is the Android preparation seam, not an Android implementation. See [Android roadmap](android.en.md).
+
+## v0.8.7 live stream and Android Preview
+
+`RefSession` owns bounded header metadata and accepted/sent frame counts; stream termination clears it. `WebControl.publish` copies the current snapshot independently of SQLite. `AndroidRadioTransport` uses an opaque native bridge without Java imports; Kotlin owns RFCOMM blocking reads, a bounded queue, a 500 ms write deadline and close. `android_preview.run` runs the shared managed application on the foreground Activity's worker. See [Android](android.en.md).

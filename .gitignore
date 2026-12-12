@@ -65,3 +65,10 @@ launcher-startup.log*
 
 # Application-wide UI preference (private runtime data)
 ui-language.json
+
+# Android preview build output and local credentials
+android/.gradle/
+android/local.properties
+android/**/build/
+*.jks
+*.keystore

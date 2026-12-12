@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 0.8.7 — Now Talking and Android Preview
+
+- Live accepted RX/TX callsign, MY2, destination/routing, reflector, time and frame count on Overview, independent of history; clear on end, timeout or disconnect.
+- Add Kotlin/Chaquopy foreground-only Android Preview source, public SPP candidate Bluetooth bridge, local WebView, private storage and ARM64 APK build CI. APK build and physical validation pending; background operation, stable signing and external lookup deferred.
+- Add live state, simulated native bridge, shared Echo and browser regression.
+
 ## 0.8.6 — Bilingual documentation and mobile transport preparation
 
 - Default Chinese documentation and matching English pages with reciprocal links; bilingual Windows guides and release notes.

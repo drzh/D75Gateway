@@ -66,3 +66,7 @@ v0.8.3 `TaskBook` 按 ID 追踪真实结果；连接需 ACK、播报需本地帧
 | CLI/生命周期 | `cli.py`, `controller.py`, `managed_app.py` |
 
 完整模块图及历次架构细节见英文版。测试见 [测试](testing.md)。
+
+## v0.8.7 实时通联与 Android Preview
+
+`RefSession` 在接受 RX Header/启用网络 TX 时记录有界流元数据；随实际帧计数更新，结束时清除。`WebControl.publish` 生成独立快照，HTTP/JS 不接触实时 socket，也不依赖 SQLite。Android `android_transport.AndroidRadioTransport` 用不含 Java 导入的桥接接口实现 `RadioTransport`；Kotlin 管理阻塞 RFCOMM 读取、有界队列、500 ms 写超时、关闭。`android_preview.run` 在前台 Activity 的工作线程运行共享管理应用。见 [Android](android.md)。

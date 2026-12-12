@@ -1,32 +1,34 @@
 **简体中文** | [English](android.en.md)
 
-# Android 开发路线
+# Android Preview 与后续路线
 
-**v0.8.6 仅为基础架构阶段，不提供 APK，也不宣称 Android 已支持。** 目标仍是同一仓库、一套 Python D-STAR 核心，以及无需 Root、Termux、BlueDV 或外部 Python 的独立 Android APK。
+v0.8.7 提供 Android Preview **源码与构建流程**。当前开发环境未构建 APK、未安装运行，也没有真实 Android / TH-D75 通联验证。目标 Android 10+（API 29）ARM64；无需 Root、Termux、BlueDV 或外部 Python。应用 ID `org.d75gateway.preview`。
+
+## 构建与安装
+
+1. 推送源码后打开 [GitHub Actions](https://github.com/drzh/D75Gateway/actions)，选择 **Android Preview APK → Run workflow**，也可通过 `v0.8.7` tag 触发。构建成功后下载 `D75Gateway-Android-arm64-preview` artifact，解压取得 APK。默认不将实验 APK 自动上传 Release。
+2. 或在 Linux 构建机安装 JDK 17、Gradle 8.10.2、Android SDK platform 35 / build-tools 35.0.0、Python 3.13，然后执行 `bash scripts/build_android.sh`。使用 AGP 8.8.2、Kotlin 2.0.21、Chaquopy 17.2.0（嵌入 Python 3.13）。输出 `dist/D75Gateway-Android-arm64-preview.apk`。
+3. 仅测试用 debug 签名；从可信构建获取 APK。不同 CI 构建机的 debug 签名可能不同，导致无法覆盖安装；备份收藏、配置后再处理，卸载会删除私有数据。固定正式签名后续实现，禁止提交密钥。
+
+## 首次实体测试
+
+- 在 Android 系统蓝牙设置中配对 TH-D75，电台设为蓝牙 Reflector Terminal Mode / DV Gateway。断开其他网关对电台的连接。
+- 打开 Preview，点击“打开控制面板”，按需授权附近设备权限。保持 App 可见；锁屏、回到桌面或切换到其他 App 会请求停止，重新打开后需手动启动。此版本不是 Foreground Service，不保证后台运行。
+- 首次 Web 配置：输入合法呼号、选择配对设备/填写 MAC，初始反射器留空，保持 TX 关闭。保存后手动 Start。确认蓝牙状态，先通过电台 Echo 指令测试本地回放，然后逐项验证 REF/XRF/DCS/XLX 接收；仅在授权时启用网络 TX，验证双向语音、连接丢失、重复连接、退出和 20 ms 节奏。
+- SPP UUID `00001101-0000-1000-8000-00805F9B34FB` 是**候选数据通道**，并未证明它对应 TH-D75 的 RFCOMM channel 2；如失败，报告应用日志及电台设置，不使用隐藏固定 channel API。蓝牙连上也不等于网关协议已工作。
+
+## 实现及限制
+
+`AndroidRadioTransport` 复用共享 runner 和现有协议，Kotlin `RadioBridge` 调用公开 BluetoothSocket，连接轮询最多 10 秒，阻塞读放在原生线程，32×4096 字节上限队列溢出断开，写等待最多 500 ms，关闭取消 I/O。Python 对不具备 fileno 的原生对象轮询，独立检查 UDP 就绪。实际端到端时延、吞吐和电池消耗尚待测量。模拟原生接口的离线测试验证了分段读取、连接取消、EOF、写异常、共享 Echo、启动/停止及回环鉴权，不代表实际蓝牙已通过。
+
+前台 WebView 仅允许随机端口的 `127.0.0.1` HTTP 源，通过一次性票据获取 bearer token，无 JS 原生接口、无远程监听。应用数据保存在私有 `files/gateway/` 中；语言、收藏、Hosts、历史复用桌面格式。保持 TX 明确授权；无手机麦克风/额外 AMBE 声码器。WebView 文件上传/下载、完整 Android 生命周期、多网络切换与省电策略未验收。首次测试建议保持屏幕点亮。
 
 | 版本 | 验收目标 |
 |---|---|
-| v0.8.6 | 双语文档、语言保存、可注入传输接口；桌面回归 |
-| v0.8.7 Preview | Kotlin + Chaquopy 最小 APK；Android 10+ ARM64（暂定），实测 TH-D75 原生蓝牙、Echo、REF/XRF/DCS/XLX |
-| v0.8.8 Beta | 内置回环 WebView、完整配置及私有存储、收藏/历史/语音、connectedDevice 前台服务与锁屏测试 |
-| v0.8.9 RC | Wi-Fi/蜂窝切换、断线恢复、耗电/长期稳定、构建签名 |
-| v0.9.0 | 通过实体测试后正式 Windows/Linux/Android 统一支持；Linux 安装器/systemd |
+| v0.8.6 | 传输接口、双语和语言持久化 |
+| v0.8.7 Preview | 本版源码、独立 APK 构建与真实蓝牙/Echo/反射器验证 |
+| v0.8.8 Beta | 完善 WebView/配置/文件操作、connectedDevice 前台服务、锁屏测试 |
+| v0.8.9 RC | 网络切换、自动重连、耗电、长期稳定性与固定签名 |
+| v0.9.0 | Windows/Linux/Android 正式支持（须通过硬件验收）、Linux 安装器/systemd |
 
-## 传输边界（已实现）
-
-`d75gateway/radio_transport.py` 定义接口；`runner.DesktopRadioTransport` 保留原生 RFCOMM channel 2、Windows 分 provider 等待、Linux 排他及 D75Link 安全检查、10 s connect / 0.5 s read/write timeout。`managed_app.application(data, port, radio_transport=adapter)` 注入平台实例，协议、会话、历史和 Web 复用。
-
-- `validate()`：启动前检查能力/权限；`ownership(address)`：独占上下文，退出必释放。
-- `check_available()`：每次连接前检查冲突；`connect(address, stopping)`：返回上下文管理器，提供有界 `recv(n)`、`sendall(bytes)`，异常转 OSError，EOF 为空字节，停止时解除阻塞。
-- `readable(stream, udp, timeout)`：返回已就绪对象，不能消费帧或假定原生句柄可 select；保留 UDP readiness 与时限。`devices()`：已配对设备列表（name/address），不主动发现。
-
-测试使用不具备 fileno 的模拟 stream 和本地 socketpair，验证真实共享 runner、断线重连、设备列表及独占释放，不调用桌面 Bluetooth API。尚未编写 Java/Kotlin 蓝牙适配、Gradle 工程或运行 Android 仿真/实体测试。
-
-## 下一阶段方案与验收
-
-- Kotlin 原生连接使用公开 `BluetoothSocket` + SDP UUID；标准 SPP `00001101-0000-1000-8000-00805F9B34FB` 是待验证候选，必须确认 TH-D75 实际网关数据服务。禁止依赖隐藏固定 channel API；失败时报告，不猜测协议。
-- Python 通过 Chaquopy 嵌入；native bridge 用有界字节流/队列或私有 socketpair，关闭可取消阻塞；只有 runner 发 MMDVM/UDP。不要把所有 Android socket 假定为 Python select 句柄。标准 50/20 ms 节奏无突发。台架测试音频、EOF、连接超时、重连和停止。
-- Android 权限按系统版本申请，仅请求必要 Bluetooth/网络/通知；用 connectedDevice foreground service 和可见通知，用户可 Stop。锁屏、Doze、厂商省电及网络切换需真实验证，不能保证永远存活。应用私有 `data-dir`、回环 token 和 WebView 源校验，禁远程 PTT、默认 RX-only。AMBE 编解码由电台承担，不需要麦克风或手机声码器。
-- 之后增加 Gradle CI、ARM64 构建、固定受保护签名密钥以支持原地升级；不在 Git 保存私钥。先审查 Chaquopy/Android 依赖和默认资源分发权。
-
-参考（实现阶段需核实适用系统版本）：[BluetoothSocket](https://developer.android.com/reference/android/bluetooth/BluetoothSocket)、[前台服务类型](https://developer.android.com/develop/background-work/services/fgs/service-types)、[Chaquopy](https://chaquo.com/chaquopy/)。
+参考 [Chaquopy Gradle 文档](https://chaquo.com/chaquopy/doc/current/android.html)、[BluetoothSocket](https://developer.android.com/reference/android/bluetooth/BluetoothSocket)、[前台服务类型](https://developer.android.com/develop/background-work/services/fgs/service-types)。发布前审查 [授权声明](../NOTICE.md)。
