@@ -69,7 +69,7 @@ with sync_playwright() as p:
     page.locator('[data-page=settings]').click();page.wait_for_function("!document.querySelector('#stationTarget').disabled")
     station=page.locator('#stationTarget');station.fill('REF030');page.locator('#stationTarget-module').select_option('C');page.locator('#stationTarget-options').get_by_text('REF030C',exact=True).click();assert station.input_value()=='REF030C'
     page.wait_for_timeout(2300);assert station.input_value()=='REF030C'
-    page.locator('#ui').select_option('zh_CN');page.wait_for_function("document.documentElement.lang==='zh-CN'")
+    page.locator('#lang-zh').click();page.wait_for_function("document.documentElement.lang==='zh-CN'")
     page.set_viewport_size({'width':390,'height':844})
     for name,field in [('dashboard','dest'),('dashboard','favtarget'),('settings','stationTarget')]:
         page.locator('[data-page='+name+']').click();el=page.locator('#'+field);el.fill('002');page.locator('#'+field+'-options').get_by_text('REF002'+('Z' if field=='dest' else 'C'),exact=True).wait_for(timeout=5000)

@@ -14,12 +14,12 @@ from d75gateway.windows_app import create_token
 
 
 @contextmanager
-def application(data=DEFAULT_DATA_DIR, port=8765):
+def application(data=DEFAULT_DATA_DIR, port=8765, radio_transport=None):
     data = Path(data)
     data.mkdir(parents=True, exist_ok=True)
     with exclusive_file_lock(data / 'launcher.lock'):
         token = create_token(data / 'web.token')
-        controller = ManagedController(data)
+        controller = ManagedController(data, radio_transport=radio_transport)
         server = thread = None
         try:
             server, thread = serve_web(controller, '127.0.0.1', port, token)

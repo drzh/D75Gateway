@@ -1,45 +1,39 @@
-# Managed host lists
+**简体中文** | [English](hosts.en.md)
 
-Default HTTPS source order (each base URL serves `DPlus_Hosts.txt`, `DExtra_Hosts.txt` and `DCS_Hosts.txt`):
+# Hosts 管理
+
+默认 HTTPS 来源顺序（提供 `DPlus_Hosts.txt`、`DExtra_Hosts.txt`、`DCS_Hosts.txt`）：
 
 1. `https://www.pistar.uk/downloads/`
-2. `https://hosts.pa7lim.nl/hosts/bluedv/` ([PA7LIM published host-list locations](https://www.pa7lim.nl/dstar-hosts-files/))
+2. `https://hosts.pa7lim.nl/hosts/bluedv/`（[公开来源说明](https://www.pa7lim.nl/dstar-hosts-files/)）
 
-Each request identifies itself as D75Gateway. The downloader tries the next source on HTTP errors (including 403), invalid content or suspicious shrinkage. These are candidate sources, not guaranteed live mirrors. If access is denied, do not impersonate another client or bypass access controls. Use an authorized local copy or another authorized source instead. Override the defaults with repeatable `--hosts-source HTTPS_BASE` arguments on the gateway, resource importer or maintenance CLI. HTTPS redirects must remain HTTPS; no credentials or query strings are accepted in base URLs.
+请求标识为 D75Gateway，403、无效内容或可疑缩水则尝试下一个来源；不保证可达。不冒充客户端、不绕过访问控制；可用已授权本地副本或重复 `--hosts-source HTTPS_BASE` 配置授权来源。重定向仍需 HTTPS；基础 URL 不允许凭证或 query。仅影响地址解析，不改变协议/模块。
 
-Only reflector address resolution changes, not the D-STAR protocols or module selection.
+## 初始化与刷新
 
-## Fresh setup or migration
-
-The bundled v0.8.1 catalog seeds missing internal tables and their supplied upstream baselines at startup. Existing operator files take priority. Use `resource_setup --install-defaults` for explicit seeding or the existing import options to migrate a custom installation before starting. The network runner can still import missing valid tables from known local paths when packaged defaults are absent. If the local catalog contains usable records and the requested CLI reflector, startup continues immediately, even if some tables are missing; an enabled updater schedules a background refresh. If no usable catalog or requested target is available and tables are missing, startup attempts a synchronous bootstrap. If that fails, import local lists or omit the explicit target when a partial usable catalog exists. The bundled catalog supports offline bootstrap for its listed names; installs without a usable seed need local files or a successful download. Existing valid files are not overwritten by the missing-only download.
+自带三张活动表和上游基线，仅补齐缺失的内部表；已有用户文件优先。若部分本地目录可用且包含 CLI 目标，立即启动，后台刷新；若无可用目录/目标且表缺失，则尝试同步 bootstrap；失败请导入合法本地文件或在部分可用目录中省略目标。缺失下载不覆盖有效文件。
 
 ```bash
+python3 -m d75gateway.resource_setup --install-defaults
 python3 -m d75gateway.resource_setup --download-missing
 python3 -m d75gateway.resource_setup --check
 ```
 
-## Refresh and overrides
+内部 `DATA_DIR/hosts` 默认每24小时更新；`--hosts-update-hours 0` 禁用周期更新但仍可手动与必要的启动下载；`--hosts-offline` 禁止所有在线刷新。显式 `--hosts-dir` 默认外部只读策略，需设置 1–720 小时才允许更新。只读 Pi-Star 采用可写数据目录。
 
-For periodic updating the default is 24 hours for project-local `resources/hosts` (or `--data-dir`). `--hosts-update-hours 0` disables periodic updates but leaves startup fetch and manual web refresh available for the internal directory. `--hosts-offline` disables all automatic/web fetches. An explicitly specified `--hosts-dir` is treated as an external directory and is not changed unless the operator opts in with `--hosts-update-hours` (1–720 hours). Keep host data private and writable. On Pi-Star's read-only root, use a separately writable data directory rather than remounting from the gateway.
+Web Refresh hosts 在已认证后提交一个后台任务，全部下载验证通过才应用快照；当前连接不重连，删除的活动/期望项可能暂时保留，直到重新加载。显示前缀统计、来源、成功时间、错误及 `.refresh.json` 元数据。Web 设置当前间隔不跨重启；周期失败最多一小时后重试（启用周期时）。
 
-The authenticated dashboard includes the **Refresh hosts** button. It schedules one background job; the old catalog is kept until all downloads validate. The runner swaps the in-memory snapshot; current sessions are not forcibly relinked, and a removed active/desired entry is temporarily retained for this process. Newly linked sessions use refreshed entries. A connection's existing remote address is not changed mid-session. On startup, an unavailable saved target is handled by existing fail-closed state logic. The dashboard displays unique supported reflector names by prefix, last successful refresh time, per-table source URLs and errors. Successful refresh metadata is stored in `.refresh.json`. The authenticated dashboard can change the current process schedule (0 or 1–720 hours). This does not persist across restart; use the CLI to set a persistent startup choice. Failed periodic refreshes retry after at most one hour while periodic updating is enabled.
-
-Alternatively, stop the gateway and run the maintenance CLI:
+停止网关后可维护：
 
 ```bash
 python3 -m d75gateway.host_update --missing-only
 python3 -m d75gateway.host_update
-# Optional: --hosts-dir /path/to/private/hosts
 ```
 
-`dplus.local.txt`, `dextra.local.txt`, `dcs.local.txt` in the same directory are explicit operator overrides, e.g. `XLX002 your-verified-host.example` in `dcs.local.txt`. Use actual verified addresses; the example is not a real reflector. Overrides are read immediately on catalog load; refresh or restart after editing to apply them to a running process. If a custom name is also in two transport tables, existing XLX DCS-first policy or explicit `--xlx-protocol` still applies.
+## 自定义覆盖与备份
 
-On the first refresh of imported lists with no previous upstream snapshot, all existing differences are conservatively preserved (including old addresses), because the updater cannot distinguish operator edits from stale upstream data. Future refreshes compare with `.upstream/` to update unchanged upstream records and preserve edits. To remove a local override, remove its line in both the corresponding `.local.txt` and merged table, then refresh. The `.previous/` directory keeps one exact previous copy of each rewritten table. Back up the entire hosts directory including dot-directories before modifying it; restore while the gateway is stopped. Recognized alphanumeric host records and metadata columns are retained in normalized output, but the existing radio command grammar is still decimal three-digit IDs. Old free-form comments are retained in `.previous/`, not the normalized current file.
+原 `dplus.local.txt`、`dextra.local.txt`、`dcs.local.txt` 可手工写入真实授权地址，例如 `XLX002 your-verified-host.example` 仅为示例。刷新/重启应用；同名 XLX 默认 DCS 优先或由 `--xlx-protocol` 决定。首次无 `.upstream/` 时保守保留全部原差异（可能含过时地址），以后与基线比较。移除旧覆盖需从 `.local.txt` 和合并表删除；`.previous/` 保存上一次表，原注释保留于备份，规范化表保留识别到的字母数字和元数据，但电台仍使用十进制三位编号。修改前完整备份含隐藏目录，停止时恢复。
 
-Network failures, malformed lists, empty lists, oversized responses and major shrinkage relative to the last upstream copy are rejected before publication. An update lock prevents concurrent refresh processes. Writes are atomic per file (not a multi-file transaction); storage failures can leave a partially updated set on disk, while the active gateway keeps its previous in-memory snapshot. The first migration intentionally errs on the side of preserving local values. The supplied host snapshot is shipped in v0.8.1; server reachability is not inferred from presence in a host list. The original tables remain immutable; only local runtime copies are refreshed. See [resource details](resources.md).
+Web 新增覆盖文件 `hosts/overrides.json`（最多 500 条），以六字符名为键、值 `protocol` 与 `address`。REF/DPlus、XRF/DExtra、DCS/DCS、XLX/DCS 或 DExtra，端口固定。接受已验证 IPv4/DNS 名；导入合并、导出仅显式覆盖。删除覆盖露出底层表与旧 local 覆盖，并非删除上游。运行中经后台更新任务，应用目录才完成；停止时 HTTP worker 保存并重载。即使在线刷新关闭也可编辑。当前连接端点保持至重连。
 
-## Explicit Web overrides (0.8.3)
-
-The Hosts page adds, edits and removes explicit overrides stored in the writable `hosts/overrides.json`. A record is keyed by the six-character reflector name, with `protocol` and `address`. REF uses DPlus, XRF uses DExtra, DCS uses DCS, and XLX may explicitly select DCS or DExtra. The respective protocol ports remain fixed. Use a verified IPv4 address or DNS hostname. Import merges validated JSON records; export produces a backup of these explicit overrides, not the downloaded catalog. The maximum is 500 records. Older `.local.txt` files are unchanged. Removing an explicit override reveals the underlying table and any legacy local override; it does not delete an upstream listing.
-
-While running, an edit is processed by the same serialized background worker used for refreshes. The task completes only when the catalog is applied. Stopped managed instances edit and reload the catalog on an HTTP worker. Editing is available even when online refreshes are disabled. Do not edit files concurrently outside the application. Active/desired names that disappear from the new catalog can be retained for recovery until a subsequent catalog reload or restart; active link endpoints are not switched mid-stream. Existing connections retain their current transport and address until explicitly relinked. DNS and actual reflector connectivity are not inferred from successful validation.
+网络/无效/空/过大/严重缩水列表拒绝发布。更新锁防并发；每文件原子写入，不是多文件事务，存储失败可留下部分磁盘变化，但运行中保持旧目录。Hosts 记录不是连通性或在线模块保证。原始默认资源不修改。见 [资源](resources.md)。

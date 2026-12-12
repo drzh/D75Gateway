@@ -22,7 +22,8 @@ from d75gateway.history import HistoryReader
 from d75gateway.hosts import load_multi_hosts
 from d75gateway.monitoring import SystemMonitor
 from d75gateway.resource_setup import seed_defaults
-from d75gateway.web.control import WebControl
+from d75gateway.web.control import WebControl, UI_LANGS
+from d75gateway.ui_preferences import LanguagePreference
 from d75gateway.tasks import TaskBook
 
 
@@ -41,7 +42,7 @@ class LogBuffer(logging.Handler):
 
 class ManagedController:
     """Serialize lifecycle transitions; do not hold lifecycle locks in voice ticks."""
-    def __init__(self, data, run=cli.main):
+    def __init__(self, data, run=cli.main, radio_transport=None):
         self.data = Path(data)
         self.data.mkdir(parents=True, exist_ok=True)
         self.path = self.data / 'config.local.json'
@@ -56,6 +57,7 @@ class ManagedController:
         self.tasks = TaskBook()
         self.start_task = self.stop_task = None
         self.run = run
+        self.radio_transport = radio_transport
         self.cfg = None
         self.active = None
         self.logger = logging.getLogger('d75-managed')
@@ -96,6 +98,15 @@ class ManagedController:
             self.logger.warning('Default resource installation failed: %s', exc)
         self.monitor = SystemMonitor(self.data)
         self.offline = self._offline()
+        self.language = LanguagePreference(self.data / 'ui-language.json',
+                                           self.offline.settings['ui_language'], self.logger.warning)
+        # Migrate only a valid saved legacy Web preference. A new installation
+        # needs no write until the user chooses a language.
+        if self.language.saved is None and self.offline.saved is True:
+            try:
+                self.language.change(self.language.language)
+            except OSError as exc:
+                self.logger.warning('UI preference migration could not be saved: %s', exc)
 
     def _offline(self):
         try:
@@ -112,7 +123,7 @@ class ManagedController:
                 error = str(exc)[:200]
         control = WebControl(hosts, banks, 'en_US', self.data / 'web.json' if self.cfg else None,
                              self.cfg['callsign'] if self.cfg else '', self.logger.info,
-                             ui_language='en_US', history=hist, history_error=error)
+                             ui_language='zh_CN', history=hist, history_error=error)
         control.monitor = self.monitor
         control.tasks = self.tasks
         return control
@@ -224,6 +235,8 @@ class ManagedController:
         control = self.control
         status = control.status()
         with self.lock:
+            status['settings'] = dict(status['settings'], ui_language=self.language.language)
+            status['ui_language_saved'] = self.language.saved
             status['managed'] = self.configuration()
             if self.phase == 'stopped':
                 status['uptime'] = 0
@@ -232,13 +245,42 @@ class ManagedController:
         status['tasks'] = self.tasks.snapshot()
         return status
 
+    def dashboard_language(self):
+        return self.language.language
+
     def change_settings(self, data):
+        if not isinstance(data, dict) or not data:
+            raise ValueError('Invalid settings update')
         with self.lock:
-            if self.closing or self.phase in ('starting', 'stopping'):
-                raise ValueError('Wait for the gateway transition to finish')
-            if not self.cfg:
-                raise ValueError('Save station configuration first')
-            return self.control.change_settings(data)
+            if self.closing:
+                raise ValueError('Application is exiting')
+            data = dict(data)
+            has_language = 'ui_language' in data
+            language = data.pop('ui_language', None)
+            if has_language and language not in UI_LANGS:
+                raise ValueError('Invalid UI language')
+            if data:
+                if self.phase in ('starting', 'stopping'):
+                    raise ValueError('Wait for the gateway transition to finish')
+                if not self.cfg:
+                    raise ValueError('Save station configuration first')
+                result = self.control.change_settings(data)
+            else:
+                result = dict(settings=self.control.settings, saved=True,
+                              effective_voice=self.control.voice()[0])
+            if has_language:
+                try:
+                    self.language.change(language)
+                except OSError as exc:
+                    # Other settings in a combined legacy request may already
+                    # have been applied. Return the actual language and flag
+                    # the failure without implying rollback of those settings.
+                    self.logger.warning('UI preference not saved: %s', exc)
+                    result['saved'] = False
+                    result['ui_language_error'] = 'UI language could not be saved'
+            result['settings'] = dict(result['settings'], ui_language=self.language.language)
+            result['ui_language_saved'] = self.language.saved
+            return result
 
     def enqueue(self, data):
         with self.lock:
@@ -272,7 +314,7 @@ class ManagedController:
         return dict(records=read(self.data / "hosts"))
 
     def devices(self):
-        return dict(devices=paired_devices())
+        return dict(devices=self.radio_transport.devices() if self.radio_transport is not None else paired_devices())
 
     def issue_ticket(self):
         """Short-lived, single-use credential for the local launcher browser."""

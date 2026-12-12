@@ -1,16 +1,16 @@
-# Background task feedback
+**简体中文** | [English](tasks.en.md)
 
-The authenticated `POST /api/command` and `POST /api/lifecycle` APIs return a unique `task_id` for accepted operations. The original HTTP 202 acceptance is not a successful command execution. The `tasks` array and `task_epoch` in `GET /api/status` provide correlated feedback. A managed application retains task outcomes across radio-worker stop/start; process restart clears the registry. The most recent 128 records are bounded in memory, evicting terminal entries before pending ones.
+# 后台任务反馈
 
-| State | Meaning |
+| 状态 | 含义 |
 |---|---|
-| `queued` | Accepted, waiting until radio/session activity permits execution. |
-| `running` | Application has begun, but its required outcome is not yet confirmed. |
-| `completed` | Operation-specific completion criterion met. |
-| `failed` | The operation was refused or produced an error; see the detail. |
-| `cancelled` | Superseded, interrupted or stopped before completion. |
-| `timeout` | Queue or acknowledgement deadline elapsed. |
+| `queued` | 已接受，等待电台空闲 |
+| `running` | 开始处理但未确认结果 |
+| `completed` | 操作特定完成条件满足 |
+| `failed` | 拒绝或错误，查看详情 |
+| `cancelled` | 替代、中断或停止 |
+| `timeout` | 队列或确认超时 |
 
-A link completes on matching `rw` or `ro` protocol state, never simply on saving desired intent. DPlus authentication confirms server login, not a separate module ACK. Unlink completes when the local connection and reconnect intent are cleared; a UDP peer receipt is not guaranteed. A link awaiting confirmation times out after 60 seconds; the normal connection recovery process can continue independently. A command queued behind busy audio expires after 30 seconds without executing. Preview and Info complete only after their local voice packets have been sent; a local interruption cancels playback. This cannot prove that the radio loudspeaker was audible. Host refresh or edit completes after the new catalog is applied; a stop during background disk writes may leave saved data for the next launch. Gateway Start means the worker is active, not that the radio or reflector is connected. Stop means the worker has released its resources.
+连接仅在匹配 `rw` 或 `ro` 协议状态后完成；DPlus 登录认证不等于模块独立 ACK。Unlink 表示本地连接和重连意图清除，不保证 UDP 对方收悉。连接确认等待60秒后任务超时，正常恢复可能继续；繁忙队列30秒后未执行则过期。试听/Info 在本地帧发送完毕才完成，中断取消，不能证明扬声器实际有声。Hosts 在新目录应用后完成；停机时磁盘任务可能已保存供下次使用。Start 仅表示 worker 活动，不等于电台已连；Stop 表示资源已释放。
 
-The dashboard polls status every two seconds and shows separate task rows; completion does not overwrite a newer command. Successful tasks disappear from the notification panel five seconds after display. Failure, cancellation and timeout can be dismissed; underlying details remain in bounded task history. A lost connection, service restart or evicted record is not treated as success. The desktop launcher uses the same task registry for its Start/Stop feedback.
+网页每2秒轮询，按任务 ID 独立显示；成功显示5秒后收起，失败/取消/超时可关闭，保留有界历史。断网、服务重启或记录淘汰不等于成功。桌面启停采用相同任务注册表；语言切换会更新任务状态标签，原始服务详情按原文保留。

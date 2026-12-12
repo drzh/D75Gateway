@@ -1,14 +1,13 @@
-# System and voice diagnostics
+**简体中文** | [English](monitoring.en.md)
 
-The System page reports process/system CPU, memory, operating system, uptime, disk availability and history database size. The background sampler runs approximately every two seconds, retaining 60 recent samples. Temperature is available only where a trustworthy operating-system sensor is exposed; unavailable fields are shown as N/A. Process CPU is normalized by available logical processors. The application and radio lifetimes are separate.
+# 系统监控与语音诊断
 
-Network counters are diagnostic observations for the current gateway run and reset when Start creates a new worker. RX frames are observed at the stream handler, accepted frames pass its sequence policy, TX frames are forwarded to the reflector, and played frames are handed to the radio transport. Small sequence gaps concealed by the existing playout policy contribute to estimated missing frames. Duplicate candidates and ambiguous jumps are counted separately. Wraparound, packet reordering, link changes and dropped streams mean this estimate is not an end-to-end loss measurement. Arrival jitter is a smoothed difference from the expected frame spacing. Frame interval is measured at the RX scheduling/send boundary, not at the speaker. Buffer depth, peak, overrun/underrun episodes and reconnect counts help identify local playback pressure. RTT is N/A until a protocol-specific, correlated measurement is implemented. No probing traffic is added.
+System 每约2秒后台采样 CPU、内存、OS、运行时间、磁盘可用、历史库大小，保留60点；温度仅有可信 OS 传感器时提供，未知 N/A。进程 CPU 按逻辑处理器归一，应用与电台生命周期分离。
 
-The Windows timing fix uses the high-resolution performance counter and bounded scheduling without catch-up bursts. Metrics do not adjust voice timing or enlarge the existing buffer. File logging, database operations and system sampling stay outside the voice loop. A healthy-looking counter does not establish actual audio quality; listen to a sustained radio transmission when testing.
+网络计数属于本次 worker，Start 重置。RX 为处理器观察到的帧，accepted 通过序列规则，TX 为转发到反射器，played 为交给电台传输的帧。小序列空缺按既有填补策略估算，重复候选及歧义跳转单计。绕回、重排序、连接变化和丢弃流意味着估算不等于端到端丢包率。Jitter 是到达间隔与预期的平滑差异；帧间隔测在调度/发送边界而非扬声器。缓冲深度、峰值、overrun/underrun、重连帮助定位压力。RTT 未有协议相关实测前为 N/A；无新增探测。
 
+Windows 高精度时钟及有界调度不变，统计不调整播放或扩大缓冲。日志、数据库、系统采样在实时循环外。真实语音质量须听持续电台通联。
 
-## Recent browser samples and diagnostic export (v0.8.5)
+## 近期曲线与报告
 
-The System page plots buffer depth and observed arrival jitter using up to 60 samples from normal dashboard status polling (approximately two-second intervals while active). The samples live only in the open browser tab, are cleared when stopped, restarted or signed out, and are not a persistent quality log. Jitter and inferred missing frames remain estimates; no network probe is sent. Bluetooth guidance describes the reported state and common checks, not a confirmed cause of a failure.
-
-Export diagnostic report produces a local JSON file containing allowlisted numerical metrics, status enums, OS family and software version, plus the bounded browser sample series. It excludes callsigns, Bluetooth MACs, reflector identities, host/IP addresses, paths, tokens, logs, task details, configuration and QSO history. Review the report before sharing it. No automatic upload or external callsign service is used.
+浏览器内存保存最多60个约2秒的缓冲/抖动样本，停止、重启、退出登录清空，不是持久历史。蓝牙提示仅依据已报告状态，并非根因检测。Export diagnostic report 下载本地白名单 JSON（数值、状态枚举、OS/版本和有界样本），排除呼号、MAC、反射器、IP、路径、token、原日志、任务详情、配置和通联历史；不自动上传，分享前复核。

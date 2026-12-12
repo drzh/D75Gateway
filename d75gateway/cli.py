@@ -60,8 +60,8 @@ def main(argv=None, managed=None):
     parser.add_argument('--web-bind', default='127.0.0.1', help='Web listening IPv4 address; default loopback')
     parser.add_argument('--web-port', type=int, default=8765)
     parser.add_argument('--web-token-file', help='Private access token file (chmod 600 on Linux; user-profile ACL on Windows)')
-    parser.add_argument('--web-settings-file', help='Optional separate JSON settings file')
-    parser.add_argument('--web-language', choices=UI_LANGS, default='en_US')
+    parser.add_argument('--web-settings-file', help='Dashboard settings file (default DATA_DIR/web.json)' )
+    parser.add_argument('--web-language', choices=UI_LANGS, default='zh_CN')
     parser.add_argument('--history-file', type=Path, help='SQLite history path (default DATA_DIR/history.sqlite3)')
     parser.add_argument('--history-days', type=int, default=90, help='Retain history for N days; 0 keeps all records')
     parser.add_argument('--no-history', action='store_true', help='Disable persistent QSO and link history')
@@ -71,6 +71,7 @@ def main(argv=None, managed=None):
     mode.add_argument('--run', action='store_true')
     args = parser.parse_args(argv)
     args.managed = managed
+    args.radio_transport = getattr(managed, 'radio_transport', None)
     default_audio = args.audio_dir is None
     args.audio_dir = args.audio_dir or str(args.data_dir / 'audio')
     external_hosts = args.external_hosts = args.hosts_dir is not None
@@ -109,6 +110,8 @@ def main(argv=None, managed=None):
         parser.error('--history-days must be 0-3650')
     if not args.history_file:
         args.history_file = args.data_dir / 'history.sqlite3'
+    if args.web and not args.web_settings_file:
+        args.web_settings_file = str(args.data_dir / 'web.json')
     paths = [str(Path(x).resolve()) for x in (args.state_file, args.web_settings_file, args.web_token_file, args.history_file) if x]
     if len(paths) != len(set(paths)):
         parser.error('State, web settings, token and history paths must be distinct')

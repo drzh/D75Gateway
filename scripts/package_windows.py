@@ -4,7 +4,7 @@ import sys
 import zipfile
 
 source, output = map(Path, sys.argv[1:])
-for name in ('D75Gateway.exe', 'D75Gateway-CLI.exe', 'README-Windows.md', 'SHA256SUMS.txt'):
+for name in ('D75Gateway.exe', 'D75Gateway-CLI.exe', 'README-Windows.md', 'README-Windows.en.md', 'docs/android.md', 'docs/android.en.md', 'SHA256SUMS.txt'):
     if not (source / name).is_file():
         raise SystemExit('Missing artifact file: ' + name)
 with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as archive:

@@ -1,10 +1,12 @@
-# Windows Subsystem for Linux (WSL2)
+**简体中文** | [English](wsl.en.md)
 
-D75Gateway runs as a Linux process inside WSL2. A recent WSL kernel with Bluetooth, RFCOMM and USB Bluetooth support is required. WSL's software version number is separate from the WSL2 VM architecture. For the experimental native Windows backend without WSL, see [native Windows setup](windows.md).
+# WSL2 安装
 
-## Check Linux support
+WSL2 Linux 进程需要支持 Bluetooth、RFCOMM、USB Bluetooth 的内核。WSL 应用版本和 WSL2 虚拟机架构不同；不使用 WSL 可查看 [原生 Windows](windows.md)。
 
-In Ubuntu or another compatible WSL distribution:
+## 检查 Linux 支持
+
+在支持 systemd 的 Ubuntu/其他 WSL 中：
 
 ```bash
 sudo apt update
@@ -16,18 +18,18 @@ sudo systemctl start bluetooth
 python3 -c 'import socket; s=socket.socket(socket.AF_BLUETOOTH,socket.SOCK_STREAM,socket.BTPROTO_RFCOMM); s.close(); print("RFCOMM: OK")'
 ```
 
-A working RFCOMM socket does not prove that a physical Bluetooth adapter is attached. If a module is unavailable, consult the WSL kernel configuration and distribution support before proceeding. A systemd-enabled WSL distribution is assumed for the `systemctl` command.
+创建 socket 成功不证明物理适配器已附接；若模块缺失，先检查内核和发行版。
 
-## Attach a USB Bluetooth adapter
+## 附接 USB 蓝牙适配器
 
-Install usbipd-win in an elevated Windows PowerShell, then reopen the shell:
+在管理员 PowerShell 安装 usbipd-win，重新打开终端：
 
 ```powershell
 winget install --interactive --exact dorssel.usbipd-win
 usbipd list
 ```
 
-Identify the Bluetooth adapter and substitute its actual BUSID for `1-2` below. Do not select an unrelated USB device.
+识别蓝牙适配器的实际 BUSID，替换示例 1-2，勿选择无关设备：
 
 ```powershell
 usbipd bind --busid 1-2
@@ -35,9 +37,7 @@ usbipd attach --wsl --busid 1-2
 usbipd list
 ```
 
-Windows cannot use the same Bluetooth controller while it is attached to WSL. Consider a dedicated USB Bluetooth dongle if your keyboard or mouse relies on Bluetooth. Reattachment may be needed after WSL or Windows restarts.
-
-Back in WSL:
+附接期间 Windows 不能同时使用同一适配器；依赖蓝牙键鼠时可用专用 USB 蓝牙棒。重启可能需要重新附接。回 WSL：
 
 ```bash
 lsusb
@@ -45,11 +45,11 @@ bluetoothctl list
 bluetoothctl show
 ```
 
-If no controller appears, check the kernel log (`sudo dmesg | grep -iE 'bluetooth|btusb|firmware' | tail -n 40`) and restart the Bluetooth service if appropriate.
+无控制器时检查 `sudo dmesg | grep -iE 'bluetooth|btusb|firmware' | tail -n 40`，按需重启蓝牙服务。
 
-## Pair the radio
+## 电台配对
 
-Stop competing gateways. Put the TH-D75 into Bluetooth pairing mode and use `bluetoothctl` interactively:
+先停竞争网关，TH-D75 开配对模式，进入 bluetoothctl：
 
 ```text
 power on
@@ -59,7 +59,7 @@ default-agent
 scan on
 ```
 
-Once the radio is discovered, replace the example MAC with its actual address:
+发现电台后用真实 MAC 替换示例：
 
 ```text
 pair 00:11:22:33:44:55
@@ -69,8 +69,6 @@ pairable off
 quit
 ```
 
-Confirm pairing with `bluetoothctl info 00:11:22:33:44:55`. The gateway opens its own RFCOMM connection; a permanently connected audio profile is not required. Set the radio to Bluetooth Reflector Terminal Mode and follow the main README's startup instructions. Use your own callsign, address and authorized host lists. The Windows browser can normally access a loopback-bound dashboard via `http://localhost:8765`.
+`bluetoothctl info 00:11:22:33:44:55` 检查配对。网关自行开启 RFCOMM，无需一直连接音频 profile；设置 Bluetooth Reflector Terminal Mode 并按 [README](../README.md) 启动。Windows 浏览器通常可访问 `http://localhost:8765`。返回 Windows 时先停网关，再用实际 BUSID 执行 `usbipd detach --busid 1-2`。
 
-To return the Bluetooth adapter to Windows, stop the gateway first, then run `usbipd detach --busid 1-2` in Windows PowerShell using the actual BUSID.
-
-Reference: [Microsoft USB device connection guide](https://learn.microsoft.com/windows/wsl/connect-usb).
+参考：[Microsoft USB 设备连接指南](https://learn.microsoft.com/windows/wsl/connect-usb)。

@@ -1,89 +1,47 @@
-# Testing and release
+**简体中文** | [English](testing.en.md)
 
-## Local regression (no hardware)
+# 测试与发布
+
+## 离线回归
 
 ```bash
 python3 -m tests.run_offline
 node --check d75gateway/web/assets/dashboard.js
-```
-
-The runner creates temporary synthetic AMBE bytes, runs the 56 gateway tests for each English language, runs the voice builder self-test, and executes the standalone preview, resource, v0.8, RC2, Windows and v0.8.1 history/default-resource tests. Synthetic bytes are not real speech and must not be played on a radio. Tests use no public reflector or live TTS. HTTP failover tests use controlled responses, not a public host download service.
-
-The installed self-test entry point can also validate actual English assets:
-
-```bash
-python3 -m d75gateway --callsign N0CALL --audio-dir /usr/local/etc/ircddbgateway --language en_US --self-test
-python3 -m d75gateway --callsign N0CALL --audio-dir /usr/local/etc/ircddbgateway --language en_GB --self-test
-```
-
-| Gateway test group | Tests per English bank |
-|---|---:|
-| Local MMDVM / Echo | 9 |
-| REF / DPlus | 11 |
-| Multiple protocols | 13 |
-| Automatic recovery | 13 |
-| Web / HTTP | 10 |
-| Total | 56 |
-
-`--self-test` uses assertions. Do not run tests with `python -O`.
-
-## Hardware and network regression
-
-1. Start on Pi-Star or WSL with the existing working voice banks and host lists. Begin in listen-only mode.
-2. Verify startup announcements, Echo, Info and Unlink. Check REF, XRF, DCS and XLX reception.
-3. On authorized reflectors, enable TX and test two-way voice; verify read-only restrictions and local announcement isolation.
-4. Test Bluetooth and network interruptions, recovery, persisted link intent and explicit unlink across a restart.
-5. Verify both dashboard languages, authentication, saved settings, favorites and link/unlink. Playback should not preempt an active call.
-6. Test real Mandarin assets, fallback to English, preview and compact timing. Synthetic tests cannot validate speech quality.
-7. Test live host downloads with a writable backup copy of the host directory. Verify source reporting, fallback, custom overrides, per-prefix counts and failure handling. Check that a partial usable catalog starts without synchronous download, and that a refresh does not interrupt an active session. Test the manual-only interval and fully offline mode separately.
-8. Stop the gateway and restore any previously active service only if needed. Never run two gateways against the same radio.
-
-## Git and release
-
-Use a focused branch per feature. Run offline regression before committing. Add tests and document any compatibility impact of protocol, voice timing, state schema or HTTP API changes. Keep all repository documentation and release notes in English; localized interface and voice strings remain supported.
-
-GitHub Actions runs synthetic fixtures and a JavaScript syntax check. The local release checks are not a hosted CI run. Grammar compatibility with Python 3.7 does not establish actual runtime compatibility on Python 3.7 or ARM32. Public host download access, radio tests and regenerated speech quality must be verified independently of the offline test suite.
-
-## Native Windows preview
-
-`tests.windows_native` covers single-provider readiness, radio locking, safe launcher defaults and speech-free behavior. Run the `Native Windows executable` Actions workflow to run the complete tests on Windows, build the one-file executable and install and smoke-test both bundled English speech banks from the frozen app. A successful hosted build still does not establish physical Bluetooth connectivity or real voice timing. Follow [Windows hardware validation](windows.md).
-
-## v0.8.1 validation
-
-Validate the bundled defaults with `python -m d75gateway.resource_setup --install-defaults --data-dir /path/to/test-data` and `--check`. Use a new empty data directory and `--hosts-offline` on first physical startup to verify no download is required for a listed target. The offline history tests cover real session hooks with synthetic frames, persistence across reopen, filtered queries, retention, queue failure behavior, authenticated HTTP and exports. Test real network RX/TX, local Echo exclusion, disconnects, filtered statistics and export after reboot. Verify `--no-history` does not create a history database. Windows artifact build and physical tests are separate prerequisites.
-
-## v0.8.2 validation
-
-`tests.v082` covers configuration and legacy migration, real loopback HTTP authentication, one-use launch tickets, lifecycle transitions using simulated radio sockets, stopped history access, logging/monitoring and sequence diagnostics. The Windows timing regression also exercises 3,000 frames. Run `node --check d75gateway/web/assets/management.js` and the existing dashboard syntax check. Test on a fresh Windows user profile: first-run setup, invalid input, explicit TX opt-in, saved settings, start/stop/start, tray hide/restore/exit, logs, paired-device selection, duplicate-instance rejection, and reconnect. Verify a sustained receive stream and check for buffer overruns; compare with the prior hotfix. Test the same controls in both UI languages. Verify all original radio and history functions on physical hardware; offline tests do not certify a frozen Windows build or browser rendering.
-
-## Version 0.8.3 additional regression and hardware checks
-
-Run `python -m tests.run_offline` and `node --check d75gateway/web/assets/operations.js` in addition to the other JavaScript checks. The new tests cover task state transitions, matching ACK/refusal, queued expiration, overlapping link commands, exact local playback completion/cancellation, failure cleanup, catalog application, stopped-instance edits, private HTTP status, no-console standard streams and mocked release version lookup.
-
-On native Windows, build both executables. The build checks the PE subsystem (2 for GUI, 3 for console), then waits for an actual windowed `--gui-check` smoke process. The maintainer should launch the GUI from Explorer and Windows Terminal, close the terminal while receiving a long stream, hide/restore the tray, stop/start without losing Web management, and explicitly exit. Verify the CLI still prints diagnostics, the optional login startup can be disabled, and the update check does not install anything. Test task updates while queued behind a real QSO, refusal, interruption, multiple concurrent browser operations, and host edits during active traffic.
-
-
-## Version 0.8.4 regression and UI checks
-
-```bash
-python3 -m tests.run_offline
+node --check d75gateway/web/assets/management.js
 node tests/favorites_ui.js
-node --check d75gateway/web/assets/i18n.js
-node --check d75gateway/web/assets/favorites.js
-```
-
-The new Python tests exercise ordered settings persistence, stale-client conflict rejection, full-size authenticated favorite updates, successful-link history counts and UTC ADIF output. The Node checks exercise immutable display sorts, scoped moves, ordered imports, in-place edits and density preference. No npm dependency is needed. For optional real Chromium rendering with synthetic API responses, install Playwright in a development environment and run `python -m tests.browser_v084 --browser /path/to/chromium`. This does not test the live radio or live browser-to-gateway HTTP link; Python HTTP tests cover the latter API contract independently.
-
-Manually test the real authenticated dashboard at desktop and phone widths. Verify that dragging, top/up/down/bottom buttons, filtering and switching sort modes do not lose the saved order; refresh and restart the application; export and re-import the favorites array. Verify startup and stopped-state controls, both UI languages, all four voice options, task results, the Windows GUI/CLI split and sustained 20 ms receive pacing. Verify ADIF fields against your logbook import behavior, without submitting synthetic or receive-only records as confirmed QSOs.
-
-
-## Version 0.8.5 checks
-
-```bash
 node tests/reflector_combo_ui.js
 node tests/diagnostics_ui.js
-# Optional development dependency: Playwright + Chromium. No radio needed.
-python -m tests.browser_v085 --browser /path/to/chromium
+python3 scripts/check_docs.py
 ```
 
-The offline Python tests exercise real authenticated loopback catalog requests, same-size catalog changes and pagination. The optional Chromium test renders actual bundled assets with synthetic HTTP replies to check all three pickers, rapid typing, stale replies, module selection, keyboard interaction, manual input, catalog updates and mobile width. Physical Bluetooth, live reflectors and Windows frozen executables require separate validation.
+临时合成 AMBE 每套56个自检（本地 MMDVM/Echo 9、REF 11、多协议13、恢复13、Web10），两套英语共112；另含 Python 单元测试、语音构建/预览、资源、HTTP 故障/回退、Windows、历史、管理、任务、收藏、下拉、语言和传输测试。禁止把合成帧播放到实际电台。测试不访问公网反射器或 TTS，不使用 `python -O`（断言）。Python 3.7 语法兼容检查不等于真实 ARM32/3.7 运行保证。可用实际英语资源另行自检：
+
+```bash
+python3 -m d75gateway --callsign N0CALL --audio-dir d75gateway/resources/defaults/audio --language en_US --self-test
+python3 -m d75gateway --callsign N0CALL --audio-dir d75gateway/resources/defaults/audio --language en_GB --self-test
+```
+
+## 浏览器开发测试（可选）
+
+开发环境安装 Playwright 和 Chromium，运行以下命令。真实 HTML/CSS/JS 使用模拟 API；Python HTTP 测试独立验证实际回环 API。
+
+```bash
+python3 -m tests.browser_v084 --browser /path/to/chromium
+python3 -m tests.browser_v085 --browser /path/to/chromium
+python3 -m tests.browser_v086 --browser /path/to/chromium
+```
+
+覆盖紧凑布局、排序/分组/并发、下拉三处、快速搜索/分页/旧回复保护、移动端、诊断下载、语言选项及快速切换。v0.8.6 `tests.v086` 覆盖首次配置前保存、鉴权、旧偏好迁移、保存失败、重启、启停过渡、独立语音，以及非可选择句柄模拟传输的生命周期。模拟不是 Android 蓝牙测试。
+
+## 实体与网络验证
+
+1. Pi-Star/WSL/Windows 使用已有真实资源，以接收模式开始；确认启动播报、Echo、Info、Unlink 和 REF/XRF/DCS/XLX 接收。授权后测试双向 TX、只读限制、本地播报隔离。
+2. 蓝牙/网络断线与恢复，显式断开和保存的意图跨重启；持续 RX 无缓冲 overrun，真实 20 ms 节奏，勿盲调速。
+3. 新数据目录、offline 启动自带目标，四套语音、旧 bank、fallback 和中文紧凑试听。实际 Hosts 在备份副本中测试来源、回退、覆盖、失败、部分可用目录和在线更新不中断；区分周期关闭与 fully offline。
+4. 验证鉴权、所有六页、首次配置、语言先选 English 并持久化，刷新、停止/启动、退出应用重启后保留；选择中文再重复。确认界面与语音独立、快速切换、有效旧偏好、写失败提示。手机/桌面布局、收藏/筛选、导入导出、RX ADIF、异步结果与诊断。
+5. Windows Actions 运行完整离线测试并构建 GUI/CLI，检查 PE subsystem、实际无独立 Python 的电脑；Explorer 与 Terminal 启动、关闭 Terminal、托盘/Exit、登录启动取消、手动更新、蓝牙诊断、启停与历史。不把 smoke test 当实际通联证明。
+6. Android 先按 [路线](android.md) 验证 public BluetoothSocket 与原生字节流、锁屏及真实通联；v0.8.6 无 APK。
+
+## 提交和发布
+
+聚焦变更、记录兼容影响、双语文档同步、核查私有信息与授权。主分支 CI 通过后按 [自动发布](release.md) 创建匹配版本 tag，审查草稿及真实硬件结果后发布。完整历史测试细项见英文版。

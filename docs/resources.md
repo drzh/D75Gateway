@@ -1,15 +1,10 @@
-# Runtime resources
+**简体中文** | [English](resources.en.md)
 
-## Bundled defaults and writable data
+# 运行资源
 
-The supplied default assets are tracked in `d75gateway/resources/defaults/`:
+`d75gateway/resources/defaults/` 内置维护者提供的四套 `en_US`、`en_GB`、`zh_CN_female`、`zh_CN_male` 的 `.ambe/.indx`，三张 Hosts (`dplus.txt`, `dextra.txt`, `dcs.txt`) 与三张 `hosts/upstream/` 原始参考表，14 文件逐字节保留。快照支持 3,010 个唯一十进制名称（755 REF、755 XRF、752 DCS、748 XLX）；其他字母数字条目保留但当前电台语法不选择。部分记录指向私有 IPv4 或已过时；不保证可达。七处活动/上游差异保留，不含锁、刷新元数据、旧备份。
 
-- `audio/`: `en_US`, `en_GB`, `zh_CN_female`, `zh_CN_male`, each with `.ambe` and `.indx` files.
-- `hosts/`: `dplus.txt`, `dextra.txt`, `dcs.txt`; `hosts/upstream/` contains the matching upstream reference snapshots supplied by the maintainer.
-
-The original AMBE pairs and host tables are preserved byte-for-byte. The runtime supports 3,010 unique decimal reflector names in this snapshot (755 REF, 755 XRF, 752 DCS, 748 XLX); additional alphanumeric entries are retained in the supplied files but are not selectable by the current radio command grammar. The supplied tables contain three names resolving to the same private IPv4 address; those entries may not be publicly routable. Some entries may also be stale; presence is not a reachability guarantee. The packaged snapshots do not include `.refresh.json`, `.previous/` or `.update.lock`. Seven differences between the active and upstream tables are preserved by the existing override policy.
-
-Defaults are copied into the writable `DATA_DIR/audio/` and `DATA_DIR/hosts/` on first use, not modified in place. Linux source runs default to `d75gateway/resources/`; Windows uses `%LOCALAPPDATA%\D75Gateway`. On read-only installations or system-installed Python packages, use a writable `--data-dir`. Existing voice pairs, host files and upstream snapshots are not overwritten. An incomplete existing voice pair requires manual repair; the gateway will not mix it with a different release. Explicit `--audio-dir` and `--hosts-dir` are not seeded automatically.
+默认资源复制至 `DATA_DIR/audio/`、`DATA_DIR/hosts/`，Linux 源码默认 `d75gateway/resources/`，Windows `%LOCALAPPDATA%\D75Gateway`。只补缺不覆盖；不完整的语音配对须手工修复，禁止不同版本混合。显式 `--audio-dir`/`--hosts-dir` 不自动种入。只读安装选可写 `--data-dir`。
 
 ```bash
 python3 -m d75gateway.resource_setup --install-defaults
@@ -17,16 +12,8 @@ python3 -m d75gateway.resource_setup --check
 python3 -m d75gateway --callsign N0CALL --self-test
 ```
 
-The no-argument resource setup also installs defaults. `--init-dirs` only creates empty directories; `--check` only validates existing resources without modifying files. The gateway automatically seeds defaults during normal runs, including `--hosts-offline`. For a known bundled target, a first-run download is unnecessary. Host updates are enabled by default and operate on the writable copy; see [managed host lists](hosts.md).
+无参数也安装默认；`--init-dirs` 只创建空目录；`--check` 不修改文件。正常启动包括 offline 自动补缺，已知目标无需首轮下载。在线刷新作用于运行副本。
 
-## Existing installations and custom data
+迁移先停止旧网关，将旧 `audio/`、`hosts/` 含 `.local.txt`、`.upstream/` 复制到新可写目录后种入。支持 `--hosts-from DIR`、`--audio-from DIR`、`--voices-from DIR`、授权 `--download-missing`、独立 `--voice-dir`。校验文件格式与 token 覆盖，不证明 DNS、声音质量或分发权。每文件原子发布而非整组事务；中断导入后手工检查配对。
 
-Stop the old gateway before migration. Copy your previous `audio/` and `hosts/` directories including any `.local.txt` and `.upstream/` files to the new writable data directory before installing defaults. Your existing banks and custom entries then take priority. Use `--hosts-from DIR`, `--audio-from DIR`, or `--voices-from DIR` for explicit imports; `--download-missing` is available for authorized HTTPS sources. Explicit imports retain their original validation and no-overwrite behavior. A separate `--voice-dir` can supply optional voice packs.
-
-`--check` validates file format and token coverage, not DNS reachability, AMBE sound quality or distribution permissions. Each file is published atomically, but the collection is not a single transaction; back up existing data and repair partial pairs manually after an interrupted import.
-
-## Privacy and redistribution
-
-The immutable defaults are included in the source and configured package/build data. Mutable `audio/`, `hosts/`, SQLite history, local state, tokens, generated TTS work files and captures must not be committed. Back up mutable data privately. The maintainer supplied the default banks and tables; their third-party redistribution permissions have not been independently verified. See [NOTICE](../NOTICE.md) before publishing them or a frozen executable containing them. TTS/FFmpeg/xombe are not runtime requirements. Windows uses the native Bluetooth stack; Linux requires Python 3.7+ and Bluetooth RFCOMM.
-
-Hosts source reference: https://github.com/AndyTaylorTweet/Pi-Star_Binaries_sbin/blob/master/HostFilesUpdate.sh
+私有运行数据、生成文件、抓包、令牌及历史禁止提交，备份请私下保存。默认资源公开授权尚未独立验证，见 [授权声明](../NOTICE.md) 与 [Hosts](hosts.md)。

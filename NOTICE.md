@@ -1,23 +1,23 @@
-# Protocol references and licensing
+**简体中文** | [English](NOTICE.en.md)
 
-D75Gateway is an independent Python gateway implementation. It references publicly documented or implemented wire formats from the following projects:
+# 协议来源及授权声明
 
-- MMDVM / MMDVMHost: https://github.com/g4klx/MMDVMHost
-- ircDDBGateway (ConnectData, HeaderData, AMBEData, PollData, DPlusHandler): https://github.com/g4klx/ircDDBGateway/tree/master/Common
-- DroidStar (REF protocol): https://github.com/nostar/DroidStar
-- XLXd (DCS / DExtra server implementations): https://github.com/LX3JL/xlxd
-- D75Link (behavioral documentation): https://github.com/jflozanor/d75link
+D75Gateway 是独立 Python 网关实现，参考公开协议/实现：
 
-The protocol references are intended as wire-format references. No complete copyright, patent or source-provenance audit has been performed. No third-party source, radio captures, D75Link executable or codec binary is intentionally bundled in the source distribution. Starting with v0.8.1 the maintainer-supplied voice and host defaults are intentionally included. No license to redistribute external assets is implied.
+- [MMDVMHost](https://github.com/g4klx/MMDVMHost)
+- [ircDDBGateway](https://github.com/g4klx/ircDDBGateway/tree/master/Common)（ConnectData、HeaderData、AMBEData、PollData、DPlusHandler）
+- [DroidStar](https://github.com/nostar/DroidStar)（REF）
+- [XLXd](https://github.com/LX3JL/xlxd)（DCS / DExtra）
+- [D75Link](https://github.com/jflozanor/d75link)（行为参考）
 
-No project-wide license has been selected. Public repository access does not by itself grant permission to reuse, modify or redistribute the project beyond applicable law and platform terms. Before adopting a project license or distributing the code, review source provenance, license compatibility, AMBE patent considerations where relevant, and TTS audio distribution terms. TTS tools and codecs are external optional development tools and are not included.
+上述引用不代表已完成代码来源、版权或专利审计。项目未有统一许可证，公开仓库本身不等同于允许再利用、修改或再分发。源码包不有意包含完整第三方源码、D75Link 二进制、真实抓包或声码器程序。TTS、FFmpeg、xombe 为独立可选开发工具。
 
-The optional Windows build embeds the CPython runtime and uses PyInstaller. These have their own licensing and redistribution obligations. Review the applicable CPython license and notices, PyInstaller license and bootloader distribution exception, and bundled libraries before distributing a compiled executable. No additional permission to redistribute third-party AMBE voice data is implied.
+## 默认资源
 
-## Default resource provenance (v0.8.1)
+维护者提供 `audio.zip` 和 `hosts.zip`，自 v0.8.1 原样保留四套 AMBE/INDX、三张活动 Hosts 及三张上游参考表，共14个文件。不含运行锁、旧备份、刷新状态。英文语音此前来自 ircDDBGateway/Pi-Star 安装；中文使用 Edge TTS / xombe 流程；Hosts 刷新元数据指向 Pi-Star HTTPS。未提供独立的资产许可证或再分发许可。维护者要求纳入仓库并不能证明拥有第三方公开分发权。发布前审查版权、TTS 条款、声码器相关权利和 Hosts 授权；详见 [资源](docs/resources.md)。
 
-The maintainer supplied `audio.zip` and `hosts.zip` and requested their inclusion in this repository. The four AMBE/INDX voice pairs and the three active host tables and three upstream reference tables are preserved verbatim under `d75gateway/resources/defaults/`. No lock, previous backup or refresh-state file is included. The earlier English voice banks were obtained from an ircDDBGateway/Pi-Star installation; the Mandarin banks were generated using the Edge TTS / xombe workflow. The supplied refresh metadata identifies the Pi-Star HTTPS host-list endpoint. See `docs/resources.md` for counts and known limitations. No independent asset license or permission grant was supplied. The inclusion request is not evidence of permission to redistribute third-party assets; review the relevant copyright, TTS terms, codec and host-list redistribution terms before making this archive or a binary containing its assets publicly available.
+## Windows 构建依赖
 
-## Windows launcher dependencies (v0.8.2)
+Windows EXE 嵌入 CPython，并采用 PyInstaller；Tkinter/Tcl/Tk、pystray、Pillow 用于启动器及可选托盘。构建会收集可用的许可/通知文件（含适用时的 six）。请审查相应原始许可及 PyInstaller bootloader 例外。核心不增加强制第三方运行包。Android 尚未打包，未来需另行审查 Chaquopy、Android 运行时和资源授权。
 
-The Windows executable uses Python Tkinter with Tcl/Tk, and bundles pystray and Pillow for optional tray support. The build collects available dependency license files, including six where installed. Review the generated notices and applicable redistribution terms before distribution. No new mandatory third-party package is required by the gateway core.
+本页为中文说明，不替代第三方原始法律文本；完整英文声明见 [NOTICE.en.md](NOTICE.en.md)。

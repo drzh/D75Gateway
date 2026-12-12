@@ -11,6 +11,7 @@ import secrets
 import sqlite3
 import threading
 
+from d75gateway import __version__
 from d75gateway.platform_io import IS_WINDOWS
 from d75gateway.history import csv_export, adif_export
 
@@ -64,7 +65,15 @@ def serve_web(control, bind, port, token):
             self.do_GET()
         def do_GET(self):
             parsed = urlsplit(self.path)
-            if parsed.path=='/': self.reply(200,WEB_HTML,True); return
+            if parsed.path=='/':
+                # The public login page exposes only a two-value UI preference,
+                # never configuration, tokens, callsign or other private state.
+                language = control.dashboard_language() if hasattr(control, 'dashboard_language') else 'zh_CN'
+                html = WEB_HTML
+                if language == 'en_US':
+                    html = html.replace('<html lang="zh-CN" data-ui-language="zh_CN">',
+                                        '<html lang="en" data-ui-language="en_US">', 1)
+                self.reply(200, html, True); return
             if parsed.path not in ('/api/status','/api/hosts','/api/history','/api/history/last-heard',
                                    '/api/history/stats','/api/history/links','/api/history/export','/api/history/recent',
                                    '/api/config','/api/devices','/api/host-overrides'):
@@ -202,6 +211,7 @@ def render_dashboard():
     """Inline separately maintained assets without changing the v0.7 HTTP contract."""
     assets = Path(__file__).with_name('assets')
     html = (assets / 'dashboard.html').read_text(encoding='utf-8')
+    html = html.replace('@@VERSION@@', __version__)
     for name in ('dashboard.css', 'i18n.js', 'dashboard.js', 'favorites.js', 'operations.js', 'reflector_combo.js', 'diagnostics.js', 'management.js'):
         marker = '@@' + name.upper() + '@@'
         if html.count(marker) != 1:

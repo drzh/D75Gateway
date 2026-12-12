@@ -108,6 +108,9 @@ class WebControl:
             seen.add(target); clean.append(dict(target=target,note=note, **({'group':group} if group else {})))
         return dict(data, favorites=clean)
 
+    def dashboard_language(self):
+        return self.settings['ui_language']
+
     def change_settings(self, data):
         if not isinstance(data, dict) or not data or set(data) - {'ui_language','voice_language','voice_mode','favorites','favorites_expected'}:
             raise ValueError('invalid settings update')

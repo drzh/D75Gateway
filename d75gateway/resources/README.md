@@ -1,7 +1,7 @@
-# Bundled and local runtime resources
+**简体中文** | [English](README.en.md)
 
-`defaults/audio/` and `defaults/hosts/` are maintainer-supplied seed resources. `defaults/hosts/upstream/` preserves the supplied upstream reference tables. `audio/` and `hosts/` beside this file are writable runtime copies and are ignored by Git. On Windows the writable copies are under the user profile instead.
+# 内置及本地运行资源
 
-Run `python3 -m d75gateway.resource_setup --install-defaults` to install missing defaults or `--check` to validate installed resources. Normal gateway startup installs missing defaults automatically. Existing local voice pairs and host overrides are not replaced.
+`defaults/audio/`、`defaults/hosts/` 是维护者提供的只读初始资源；`defaults/hosts/upstream/` 原样保留基线。相邻 `audio/`、`hosts/` 是可写运行副本并由 Git 忽略；Windows 使用用户目录。
 
-Do not commit local history, credentials, captures, generated work files or mutable host data. See [runtime resources](../../docs/resources.md) and [redistribution notice](../../NOTICE.md).
+`python3 -m d75gateway.resource_setup --install-defaults` 安装缺失默认，`--check` 验证。正常启动也自动补缺，不覆盖现有语音对和 Hosts。禁止提交历史、凭证、抓包、生成工作文件和可变 Hosts。见 [运行资源](../../docs/resources.md) 与 [授权声明](../../NOTICE.md)。

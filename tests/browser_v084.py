@@ -35,7 +35,7 @@ with sync_playwright() as p:
  page.locator('#favGroupFilter').select_option('group:A');visible=order();page.locator('[data-target="'+visible[-1]+'"] [data-move="top"]').click();page.wait_for_function("document.querySelector('#favs [data-target]').dataset.target===%s"%json.dumps(visible[-1]));page.locator('#favGroupFilter').select_option('all');assert [x for x in order() if x not in visible]==[x for x in saved if x not in visible]
  page.locator('#favSearch').fill('REF001');assert page.locator('#favs [data-move]').count()==0;page.locator('#favSearch').fill('');before=order();page.locator('#favs [data-target]').nth(1).locator('.favorite-grip').drag_to(page.locator('#favs [data-target]').first);page.wait_for_function("document.querySelector('#favs [data-target]').dataset.target===%s"%json.dumps(before[1]),timeout=5000);assert order()[0]==before[1]
  page.locator('#favtarget').fill('REF001C');page.locator('#note').fill('Edited note');before=order();page.locator('#add').click();page.wait_for_function("document.querySelector('[data-target=REF001C]').textContent.includes('Edited note')");assert order()==before
- page.locator('#ui').select_option('zh_CN');page.wait_for_function("document.documentElement.lang==='zh-CN'");assert '手动排序' in page.locator('#favSort').inner_text()
+ page.locator('#lang-zh').click();page.wait_for_function("document.documentElement.lang==='zh-CN'");assert '手动排序' in page.locator('#favSort').inner_text()
  print('desktop compact visible rows',compact['rows'],'comfortable',comfortable['rows']);print('desktop compact page height',compact['height'],'comfortable',comfortable['height'])
  page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(100)
  for name in ['dashboard','heard','history','hosts','system','settings']:

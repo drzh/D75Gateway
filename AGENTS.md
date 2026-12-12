@@ -1,33 +1,18 @@
-# Repository instructions for coding assistants
+**简体中文** | [English](AGENTS.en.md)
 
-- Read `docs/architecture.md` and `docs/testing.md` before changes.
-- Runtime targets: Linux/Pi-Star Bullseye ARM32, Python 3.7+, and experimental Windows x64 with CPython 3.12; standard library only for the gateway core. Optional Windows tray dependencies are bundled into the executable; PyInstaller is a build-time tool.
-- Preserve RFCOMM channel 2, 50 ms header gap and 20 ms voice scheduling; do not introduce catch-up bursts.
-- Keep Bluetooth/UDP ownership in the runner thread. Web operations go through bounded command queue; do not block radio event loop with DNS or fsync during streams.
-- Never report success before valid server acknowledgement; preserve desired vs confirmed state, explicit unlink, refused-state handling, and listen-only/OKRO gates.
-- Local announcements/Echo must never be forwarded to public reflectors. No web PTT.
-- Preserve CLI options and persisted JSON schema unless explicitly requested; do not modify the Pi-Star filesystem or systemd configuration in runtime code.
-- Update one focused module and its tests. Run `python3 -m tests.run_offline`; additionally test both real English banks where available, and hardware where applicable. Do not claim synthetic fixtures validate speech quality or public network access.
-- Keep HTML/CSS/JS edits in `d75gateway/web/assets/`. Maintain CSP, authenticated API, and text-only rendering of untrusted fields.
-- Do not store user radio captures, callsigns/MAC addresses, tokens, local history or unapproved speech assets in Git. No network or real hardware required in CI.
+# 仓库开发约定
 
-- Keep the maintainer-supplied default resources in `d75gateway/resources/defaults/` and include them in package and executable builds; preserve the originals. Keep mutable imported Hosts, AMBE banks and history ignored or under an explicit data directory. Validate imports and preserve existing custom host entries. Verify redistribution rights before public release.
+完整且同样适用的英文约定见 [AGENTS.en.md](AGENTS.en.md)。
 
-- Host refresh must validate all selected downloads before writing, preserve custom entries and leave current runtime catalog on failure. Keep HTTP/HTTPS/fsync off the radio loop. No live public downloads in CI.
-- Shorten Mandarin token boundaries in offline PCM preparation, not by changing 20 ms pacing or blindly dropping encoded AMBE frames. Keep old banks and normal status semantics compatible.
-
-- Write all repository documentation, release notes, developer guides and contribution instructions in English. Preserve localized interface and voice strings.
-- Use only documented, authorized HTTPS host-list sources and identify requests as D75Gateway. Do not impersonate another client or bypass access restrictions. Retain usable local catalogs on download failure.
-
-- Keep the Windows transport layer separate from protocol/session logic. Never mix Windows Winsock service providers in a single select call. Keep the Windows dashboard loopback-only during this preview. Test the actual Windows binary and physical radio before claiming native Windows support is stable.
-
-- QSO history is local metadata only; no AMBE or slow-data bytes, no external callsign lookup by default. Keep database I/O, pruning, searches and exports off the radio thread; bound queues and exports, handle errors without stopping the gateway, and preserve authentication.
-
-- Keep the managed Web listener independent of the radio worker. Validate configuration, require explicit TX opt-in, serialize Start/Stop and release ownership before reporting stopped. Keep metrics sampling and file logging off the radio loop. Never substitute an estimated sequence gap for measured end-to-end packet loss. Preserve the validated high-resolution Windows timing fix.
-
-- Track accepted asynchronous commands by task ID. Only report link completion on matching protocol acknowledgement, preview completion after local frame delivery, host completion after catalog application, and lifecycle completion at the actual worker transition. Retain terminal outcomes and distinguish timeout from eventual automatic recovery. Never make the GUI depend on a console or modify the timing hotfix.
-- Preserve the distinct GUI/CLI Windows PE subsystems and startup log fallback; auto-start must remain opt-in and update checking manual. Draft releases require asset-rights review before publication; do not overwrite published release assets.
-
-- Preserve the existing ordered favorites array; automatic display sorts and group filters must never overwrite manual order. Keep stale-client compare-and-swap checks. Density and sort preferences are browser-local. Do not infer QSO completion or missing TX correspondents when exporting history; ADIF RX reports are observations only.
-
-- Keep the editable reflector picker shared across the three fields. Selecting a candidate only populates the field; preserve explicit Link/Add/Save and the existing resolver. Filter against current effective Hosts, cap results, reject stale asynchronous replies, and never imply that module choices are live. Browser quality samples are bounded and ephemeral. Diagnostic exports must use an explicit allowlist of numeric/status fields; exclude all private free-form content and never upload automatically.
+- 修改前阅读 [架构](docs/architecture.md) 与 [测试](docs/testing.md)。核心仅依赖标准库，兼容 Linux/Pi-Star Bullseye ARM32、Python 3.7+、Windows x64 Python 3.12；托盘与 PyInstaller 属于可选构建依赖。
+- 保留 RFCOMM channel 2、50 ms header gap 和 20 ms 语音帧调度，不产生追赶突发；Windows 高精度时钟及分 provider select 保持不变。
+- Runner 独占蓝牙/UDP；Web 使用有界队列。DNS、HTTP、fsync、SQL、日志和监控不得阻塞实时语音循环。
+- 保留期望/确认状态、拒绝及显式断开；收到匹配确认前不能报连接成功；TX 明确授权并遵循 OKRO。Echo、本地播报不转发公网；无 Web PTT。
+- 保留 CLI、状态 JSON 与私有数据；禁止程序修改 Pi-Star 系统服务或挂载。Windows 管理仅回环；GUI/CLI PE 子系统分离，自动启动自愿、更新手动。
+- 异步任务按 ID 跟踪真实结果，语音以本地发送、Hosts 以目录应用、启停以线程实际变化为准；保留超时和取消。
+- 默认资源原样跟踪，运行副本独立；禁止提交用户抓包、MAC、呼号、令牌、数据库、未批准资产。刷新必须先验证所有下载，保留自定义、失败保留可用目录；仅授权 HTTPS，标识 D75Gateway，不绕过访问限制。中文间隔优化在离线 PCM 实现。
+- 历史仅本地元数据，不含音频/慢数据；ADIF RX 为观察而非 QSO。诊断 JSON 明确白名单，无私有日志或自动上传。
+- 保留收藏顺序、并发比较保护；自动排序只改变显示。共享可编辑下拉框仅填充字段，仍需 Link/Add/Save；候选项不是在线证明。保持 CSP、鉴权、文本渲染和紧凑响应式布局。
+- 中英文文档同步更新，中文默认、双向链接。语言独立于电台/播报，迁移有效旧值，写入失败要报告，禁止旧轮询覆盖新语言。
+- Android 依赖隔离于共享核心。传输接口负责独占、关闭、有界 I/O 与就绪检测；不假定原生句柄可 select。尚无 APK，不宣称实际 Android 可用。
+- 更新聚焦模块和回归；运行 `python3 -m tests.run_offline`、对应 JS、文档检查，实际 Windows/电台验证另行进行。合成数据不证明真实声音质量。Draft Release 需审查第三方授权，不覆盖已发布版本。

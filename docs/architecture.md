@@ -1,121 +1,68 @@
-# Architecture
+**简体中文** | [English](architecture.en.md)
 
-## Source layout
+# 架构及模块边界
+
+## 核心结构
 
 ```text
 D75Gateway/
-├── d75gateway/
-│   ├── __main__.py           # python -m d75gateway
-│   ├── cli.py                # argument parsing, startup, self-tests
-│   ├── runner.py             # Bluetooth socket, event loop, recovery
-│   ├── platform_io.py        # platform locks, readiness and persistence
-│   ├── windows_app.py        # native Windows executable launcher
-│   ├── mmdvm.py              # frame parser, wire format, CRC, timing
-│   ├── history.py            # queued SQLite QSO and link metadata
-│   ├── audio.py              # AMBE banks, assembly, announcements
-│   ├── resource_setup.py     # local asset import and validation
-│   ├── resources/           # immutable defaults + ignored writable local data
-│   ├── hosts.py              # host parsing and XLX transport selection
-│   ├── host_update.py        # HTTPS sources, validation, background refresh
-│   ├── state.py              # persistent link intent, atomic writes
-│   ├── resolver.py           # bounded background DNS resolution
-│   ├── protocols/
-│   │   ├── dplus.py          # REF handshake, keepalives, DSVT packets
-│   │   ├── legacy.py         # DExtra/DCS packets and XLX wire identity
-│   │   ├── multi.py          # single UDP session, multiple transports
-│   │   └── recovery.py       # DNS and network recovery
-│   ├── sessions/
-│   │   ├── local.py          # Echo, URCALL, timed audio playback
-│   │   ├── reflector.py      # RefSession/MultiSession, voice bridging
-│   │   └── recovery.py       # link intent and automatic recovery
-│   ├── web/
-│   │   ├── control.py        # snapshots, logs, settings, command queue
-│   │   ├── session.py        # integration of web voice settings
-│   │   ├── server.py         # HTTP, token authentication, API
-│   │   └── assets/           # dashboard HTML, CSS and JavaScript
-│   ├── voice_builder.py      # offline preparation of Mandarin AMBE banks
-│   ├── voice_preview.py      # local radio preview of raw D-STAR frames
-│   └── selftests/            # five groups of 56 installed self-tests
-├── tests/run_offline.py      # offline CI entry point
-├── d75_web_gateway.py        # compatibility wrapper
-├── d75_build_chinese_voice.py # compatibility wrapper
-├── pyproject.toml
-├── .github/workflows/ci.yml
-└── docs/
+  d75gateway/
+    cli.py                 # 参数、启动、自检
+    runner.py              # 电台、事件循环、恢复
+    radio_transport.py     # 可替换平台传输接口
+    platform_io.py         # 桌面锁、读写等待及持久化
+    mmdvm.py               # 帧、CRC、时序
+    protocols/             # DPlus、DExtra、DCS、XLX、恢复
+    sessions/              # Echo、本地与网络会话
+    audio.py               # AMBE 播报
+    hosts.py / host_update.py / host_overrides.py
+    resolver.py / state.py
+    history.py / monitoring.py / network_metrics.py
+    controller.py / managed_app.py
+    ui_preferences.py      # 管理应用界面语言
+    launcher/              # Windows GUI、托盘
+    web/                   # HTTP、队列及 HTML/CSS/JS
+    selftests/             # 五组协议自检
+  tests/ / scripts/ / docs/
 ```
-
-## Dependencies and data flow
 
 ```mermaid
 flowchart TD
-    CLI[CLI] --> Runner[runner.py]
-    Runner --> Radio[Bluetooth RFCOMM channel 2]
-    Runner --> RS[RecoverySession / WebSession]
-    RS --> S[MultiSession / RefSession / Session]
-    S --> M[MMDVM frames]
-    S --> A[AMBE announcements]
-    RS --> Store[LinkStateStore]
-    RS --> L[RecoveryLink / MultiLink / DPlusLink]
-    L --> DNS[AsyncIPv4Resolver]
-    L --> P[DPlus / DExtra / DCS UDP]
-    Runner --> HTTP[HTTP Server]
-    HTTP --> W[WebControl: queue and snapshots]
-    Runner --> W
-    Runner --> Catalog[HostCatalog]
-    Worker[HostUpdater] --> Catalog
-    Worker --> Sources[HTTPS host sources]
-    W --> Worker
+    CLI[CLI 或管理应用] --> R[Runner]
+    R --> T[RadioTransport]
+    T --> D[Desktop RFCOMM channel 2]
+    R --> S[RecoverySession / WebSession]
+    S --> P[DPlus / DExtra / DCS UDP]
+    S --> A[AMBE / MMDVM]
+    S --> H[History queue]
+    HTTP[HTTP worker] --> W[WebControl / bounded task queue]
+    W --> R
+    U[HostUpdater background worker] --> C[HostCatalog]
+    C --> R
 ```
 
-- The runner owns the Bluetooth socket, event loop and current network session. HTTP request threads never send Bluetooth or UDP voice packets directly.
-- `Session` implements local Echo, PTT priority, a 50 ms header gap and 20 ms voice pacing. Network session subclasses reuse it. Protocol classes do not depend on the web layer.
-- `MultiLink` extends `DPlusLink` to retain the original v0.7 behavior. DExtra/DCS packet encoders live in `protocols/legacy.py`. A new transport abstraction would require its own regression pass rather than being an incidental refactor.
-- `RecoveryLink` handles asynchronous DNS. `RecoverySession` manages persistent intent. Keep `desired` distinct from `last_confirmed`.
-- `WebControl` uses a bounded command queue. The runner consumes link and playback commands when idle. `WebSession` reads independent voice settings. The server loads and inlines HTML/CSS/JS, preserving existing URLs, CSP and HTTP behavior. Restart after modifying assets.
-- `HostUpdater` performs downloads, validation and writes in a background worker. The runner applies the new catalog snapshot without replacing the current network session. The dashboard reads status and may request a refresh or modify its in-process schedule. No HTTP or fsync is added to the radio stream loop.
-- `audio.py` reads the four-byte `AMBE` signature, nine-byte voice frames and ASCII `.indx` files. TTS and encoding tools are independent of the gateway runtime.
+Runner 独占电台和网络会话，HTTP 不直接发送语音。Session 提供本地 Echo、PTT 优先、50 ms header gap、20 ms 语音节奏；网络子类复用，协议不依赖 Web。MultiLink 延续 DPlus 实现；DExtra/DCS 编码在 `protocols/legacy.py`。RecoveryLink 异步 DNS，RecoverySession 保存期望意图，保持 desired 与 last_confirmed 不同。HostUpdater 后台下载、验证和写盘，runner 仅应用快照，当前通联不强制断开。AMBE 读取四字节头、9 字节帧及 ASCII 索引；TTS 开发工具独立。
 
-## Where to make changes
+Windows 使用原生 RFCOMM，分 provider 等待、命名锁、平台持久化和高精度 `perf_counter`，不改变语音协议。历史完成元数据通过有界队列交给 SQLite 写线程，HTTP 独立读取；监控与日志独立线程。管理应用拥有回环监听和数据目录锁；controller 控制生命周期，启动 CLI/runner 工作线程，停机仍保留只读管理。Tk 与 Web 使用同一 controller。
 
-| Task | Files |
+v0.8.3 `TaskBook` 按 ID 追踪真实结果；连接需 ACK、播报需本地帧完成、Hosts 需新目录应用。`host_overrides` 单独 JSON 层，与刷新锁串行；GUI/CLI 独立 PE 子系统。v0.8.4 `i18n.js`、`favorites.js` 保持 schema-1 数组与并发比较保护，浏览器显示排序不改数据，ADIF 为 RX 观察。v0.8.5 `reflector_combo.js` 使用分页 Hosts、快捷项、防过期回复和内容指纹；`diagnostics.js` 只保留浏览器内存 60 个样本和白名单导出。
+
+## v0.8.6 平台接口与语言偏好
+
+`RadioTransport` 定义 validate、ownership、check_available、connect、readable、devices。`DesktopRadioTransport` 复用原 RFCOMM channel 2、平台锁与等待。`managed_app.application(..., radio_transport=...)` 将注入实例传到 CLI/runner；接口不要求电台句柄有 fileno，协议/会话不导入 Android 依赖。未来 Android adapter 必须负责原生连接、异常转换、有界等待、关闭及停止检查。详见 [Android 路线](android.md)。
+
+`ui_preferences.LanguagePreference` 由 controller 持有，通过已认证 HTTP 工作线程原子保存；与站点配置、语音和收藏独立，有效旧设置迁移。公开登录 HTML 仅提供两值语言标志，不泄露其他配置；前端串行保存并拒绝过期轮询。直接 CLI 使用 WebControl 原有设置文件。
+
+## 修改位置
+
+| 任务 | 文件 |
 |---|---|
-| Bluetooth recovery and event loop | `runner.py` |
-| Radio serial format or CRC | `mmdvm.py` |
-| Echo and playback pacing | `sessions/local.py` |
-| REF handshake, keepalive and packets | `protocols/dplus.py` |
-| XRF/DCS packets and XLX identity | `protocols/legacy.py`, `protocols/multi.py` |
-| Voice bridging and module isolation | `sessions/reflector.py` |
-| Target resolution and host updates | `hosts.py`, `host_update.py` |
-| DNS and connection recovery | `resolver.py`, `protocols/recovery.py`, `sessions/recovery.py` |
-| Persistent link intent | `state.py` |
-| Voice content, languages and generation | `audio.py`, `voice_builder.py` |
-| Dashboard layout and localization | `web/assets/` |
-| Dashboard API and authentication | `web/server.py`, `web/control.py` |
-| Web voice settings integration | `web/session.py` |
-| CLI arguments | `cli.py` |
+| 蓝牙与平台 | `runner.py`, `radio_transport.py`, `platform_io.py` |
+| 帧/CRC、Echo | `mmdvm.py`, `sessions/local.py` |
+| REF/XRF/DCS/XLX | `protocols/`, `sessions/reflector.py` |
+| 解析、恢复、连接意图 | `hosts.py`, `resolver.py`, `protocols/recovery.py`, `state.py` |
+| 语音生成 | `audio.py`, `voice_builder.py` |
+| Web/任务/语言 | `web/assets/`, `web/server.py`, `web/control.py`, `tasks.py`, `ui_preferences.py` |
+| CLI/生命周期 | `cli.py`, `controller.py`, `managed_app.py` |
 
-The original self-tests are in `selftests/`, so `--self-test` remains available on deployed systems. CI does not need a real radio, speech bank or public reflector.
-
-## Native Windows portability
-
-The Windows preview reuses the same RFCOMM socket and session interfaces. Platform-specific locking, readiness and directory flushing live in `platform_io.py`. The Windows launcher selects per-user storage; the gateway protocol and voice scheduling are shared. Windows `select` calls are separated by socket to avoid mixing Winsock providers. See [native Windows setup](windows.md) for limitations and the executable build workflow.
-
-The optional persistent history observer is attached to each recovery session. It tracks accepted RX/TX streams and link-state transitions in memory. A bounded queue hands finished metadata to one SQLite writer thread; HTTP workers query separate read-only connections. Retention and disk failures do not modify the session state machine. See [history](history.md).
-
-## Managed application (v0.8.2)
-
-`managed_app` owns the loopback HTTP server and per-data-directory lock; `controller` owns configuration, lifecycle, monitoring and log delivery. Tk and Web clients call the same controller. The controller starts the existing CLI/runner in a radio worker and publishes the active WebControl; when stopped it exposes a resource-backed, read-only history view. Radio/session/protocol ownership remains in the worker. `network_metrics` publishes bounded snapshots from the worker, while `monitoring` and rotating log writes run separately. No native GUI library is imported by headless gateway operation.
-
-## Version 0.8.3 management additions
-
-`tasks.TaskBook` retains a bounded in-memory registry shared by the managed controller and attached WebControl. Queue application and protocol acknowledgement are distinct. Host worker callbacks report completion only after the runner applies the new catalog. Local playback tracks the exact queued frame list and EOT delivery. The management UI updates per-ID task rows through authenticated status polling. Task feedback is not a new protocol and never modifies the existing voice scheduling code. `host_overrides` stores an explicit JSON overlay under the runtime host directory, sharing the update lock; default data remains unchanged. The GUI bootloader is distinct from the console bootloader; `launcher.windowed_entry` provides safe standard streams and early error reporting.
-
-
-## Version 0.8.4 presentation and ordering
-
-The HTTP server inlines `i18n.js` before the views. `favorites.js` controls the display order and mutations of the existing schema-1 favorites array, so no database migration or station configuration rewrite is required. Manual moves retain the original entries and group membership. The authenticated settings API accepts an optional `favorites_expected` snapshot with a `favorites` update; comparison and persistence are serialized under the settings lock. Browser-local density and sort preferences never change the radio worker. `HistoryStore.favorite_activity` counts only retained successful link events for a bounded list of targets. ADIF serialization is a read-side transformation, not a new radio event or QSO detector.
-
-
-## Version 0.8.5 reflector selection and diagnostics
-
-`reflector_combo.js` is inlined before `management.js` and reuses the authenticated paged Hosts endpoint. It separates the six-character base name from the module suffix, combines local shortcuts with catalog results, debounces requests and rejects stale replies. The status snapshot includes a catalog content fingerprint, computed from the complete effective host mapping by the status reader rather than the radio event loop. The three controls share the same implementation and selection only changes the field. `diagnostics.js` consumes existing snapshots in the browser; it stores at most 60 samples in memory, and exports only explicit numeric and enumerated fields. Neither module sends new radio probes or changes session timing.
+完整模块图及历次架构细节见英文版。测试见 [测试](testing.md)。

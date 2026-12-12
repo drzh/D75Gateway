@@ -1,5 +1,6 @@
 """Bluetooth ownership, signal handling and event loops."""
 
+from contextlib import contextmanager
 import logging
 import signal
 import socket
@@ -10,11 +11,12 @@ import threading
 from pathlib import Path
 
 from d75gateway.audio import web_banks
-from d75gateway.bluetooth_devices import connection_hint
+from d75gateway.bluetooth_devices import connection_hint, paired_devices
 from d75gateway.monitoring import SystemMonitor
 from d75gateway.network_metrics import NetworkMetrics
 from d75gateway.platform_io import IS_WINDOWS, monotonic, radio_lock, require_rfcomm, wait_readable
 from d75gateway.history import HistoryStore, SessionHistory
+from d75gateway.radio_transport import RadioTransport
 from d75gateway.hosts import load_multi_hosts
 from d75gateway.host_update import HostCatalog, HostUpdater, refresh_hosts
 from d75gateway.resource_setup import HOST_FILES, import_available_hosts
@@ -45,13 +47,46 @@ def ensure_stopped():
     raise RuntimeError('D75Link is not confirmed inactive or absent; stop it before running')
 
 
+class DesktopRadioTransport(RadioTransport):
+    """Keep the original desktop socket, lock and timing behavior."""
+    def validate(self):
+        require_rfcomm()
+
+    def ownership(self, address):
+        return radio_lock(address)
+
+    def check_available(self):
+        ensure_stopped()
+
+    @contextmanager
+    def connect(self, address, stopping):
+        with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM,
+                           socket.BTPROTO_RFCOMM) as sock:
+            sock.settimeout(10)
+            sock.connect((address, 2))
+            sock.settimeout(.5)
+            yield sock
+
+    def readable(self, stream, udp, timeout):
+        return wait_readable([stream] + ([udp] if udp is not None else []), timeout)
+
+    def devices(self):
+        return paired_devices()
+
+
+def radio_transport(args):
+    supplied = getattr(args, 'radio_transport', None)
+    return supplied if supplied is not None else DesktopRadioTransport()
+
+
 def run_radio(args, bank):
-    require_rfcomm()
-    with radio_lock(args.address):
-        _run_radio(args, bank)
+    transport = radio_transport(args)
+    transport.validate()
+    with transport.ownership(args.address):
+        _run_radio(args, bank, transport)
 
 
-def _run_radio(args, bank):
+def _run_radio(args, bank, transport):
     logger = logging.getLogger('d75-local')
     stopping = [False]
     def stop(signum, stack):
@@ -61,14 +96,10 @@ def _run_radio(args, bank):
     delay = 1
     while not stopping[0]:
         # Fail closed on each new connection. Never change the old service here.
-        ensure_stopped()
+        transport.check_available()
         try:
-            with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM,
-                               socket.BTPROTO_RFCOMM) as sock:
-                sock.settimeout(10)
-                logger.info('Connecting to TH-D75 RFCOMM channel 2')
-                sock.connect((args.address, 2))
-                sock.settimeout(0.5)
+            logger.info('Connecting to TH-D75 radio transport')
+            with transport.connect(args.address, lambda: stopping[0]) as sock:
                 delay = 1
                 session = Session(bank, args.callsign, sock.sendall, logger.info,
                                   args.demo_links, not args.no_startup_announcement,
@@ -76,7 +107,7 @@ def _run_radio(args, bank):
                 session.start(monotonic())
                 try:
                     while not stopping[0]:
-                        readable = wait_readable([sock], session.timeout(monotonic()))
+                        readable = transport.readable(sock, None, session.timeout(monotonic()))
                         if readable:
                             chunk = sock.recv(4096)
                             if not chunk:
@@ -138,8 +169,10 @@ def run_ref(args, bank):
         logger.info('Windows high-resolution voice timing: %s (clock resolution %.3f ms)',
                     info.implementation, info.resolution * 1000)
     hosts, incomplete = prepare_hosts(args, logger)
-    require_rfcomm()
-    with radio_lock(args.address):
+    transport = radio_transport(args)
+    transport.validate()
+    with transport.ownership(args.address):
+        args.radio_transport = transport
         history, history_error = None, None
         if not args.no_history:
             try:
@@ -156,6 +189,7 @@ def run_ref(args, bank):
 
 
 def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, history_error=None):
+    transport = radio_transport(args)
     managed = getattr(args, 'managed', None)
     stopping = managed.stop_event if managed else threading.Event()
     if not managed:
@@ -196,20 +230,17 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
     delay = 1
     try:
         while not stopping.is_set():
-            ensure_stopped()
+            transport.check_available()
             connected_at = None
             store.flush(monotonic())
             update_catalog(monotonic())
             try:
-                with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM) as radio:
-                    radio.settimeout(10)
-                    logger.info('Connecting TH-D75 RFCOMM channel 2')
-                    radio.connect((args.address, 2))
+                logger.info('Connecting TH-D75 radio transport')
+                with transport.connect(args.address, stopping.is_set) as radio:
                     if stopping.is_set():
                         break
                     connected_at = monotonic()
                     metrics.radio(connected_at)
-                    radio.settimeout(.5)
                     session_args = (bank, args.callsign, radio.sendall, logger.info, hosts,
                                     store, resolver, args.enable_tx, not args.no_startup_announcement,
                                     args.local_module, args.max_echo_seconds)
@@ -221,8 +252,7 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
                         if web: web.publish(store, s, monotonic(), True)
                         while not stopping.is_set():
                             udp = s.link.sock
-                            sockets = [radio] + ([udp] if udp is not None else [])
-                            ready = wait_readable(sockets, s.timeout(monotonic()))
+                            ready = transport.readable(radio, udp, s.timeout(monotonic()))
                             if radio in ready:
                                 chunk = radio.recv(4096)
                                 if not chunk:

@@ -117,3 +117,11 @@ th {position:sticky;top:0;background:var(--card);z-index:1}
 .quality-charts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);margin:4px 0}
 .quality-charts > div {border:1px solid var(--border);padding:6px;border-radius:5px;min-width:0}
 .quality-charts svg {display:block;width:100%;height:70px;color:var(--accent)}
+
+/* Always-visible language options, including first-run and login. */
+.language-switch {display:inline-flex;align-items:center;gap:0;flex-shrink:0;white-space:nowrap}
+.language-switch button {border-radius:0;min-width:0}
+.language-switch button:first-child {border-radius:5px 0 0 5px}
+.language-switch button:last-child {border-radius:0 5px 5px 0;margin-left:-1px}
+.language-switch button[aria-pressed="true"] {background:var(--accent);color:#0c2420;border-color:var(--accent);font-weight:650;position:relative;z-index:1}
+.language-switch button:focus-visible {z-index:2}

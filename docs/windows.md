@@ -1,57 +1,56 @@
-# Native Windows preview (Windows 10/11, x64)
+**简体中文** | [English](windows.en.md)
 
-D75Gateway 0.8.4 retains the experimental native Windows backend and a build recipe for a portable `D75Gateway.exe`. It uses the Windows Bluetooth Classic stack through CPython's Winsock RFCOMM support. WSL, usbipd-win, BlueZ, a virtual COM port, PyBluez and an installed Python interpreter are not required by the packaged executable. The build itself uses Python 3.12 and PyInstaller on a Windows build machine.
+# Windows 10/11 x64 原生版本
 
-**Status:** The maintainer reports that the 0.8.1 native connection and timing hotfix passed physical tests. The 0.8.4 source and Linux offline regressions have been checked. The Windows build recipe and hardware compatibility are not certified until the Windows CI job and physical TH-D75 tests pass. Windows ARM64, BLE-only adapters and macOS are not covered.
+D75Gateway 使用 Windows Bluetooth Classic 和 CPython Winsock RFCOMM，不需要 WSL、usbipd-win、BlueZ、虚拟 COM、PyBluez 或单独安装 Python。构建端需要 Windows x64 Python 3.12 和 PyInstaller。维护者确认 v0.8.5 测试通过，本版仍需重新验证实际 EXE 和 TH-D75。Windows ARM64、BLE-only、macOS 尚不支持。
 
-## Obtain the executable
+## 获取 EXE
 
-The repository's **Native Windows executable** GitHub Actions workflow builds and smoke-tests an x64 executable on a Windows runner. Open Actions, select the workflow, choose Run workflow on the default branch, and download the `D75Gateway-Windows-x64` artifact after a successful run. Extract the artifact. It contains the graphical `D75Gateway.exe`, console `D75Gateway-CLI.exe`, this guide, dependency notices and SHA-256 checksums. Manual builds remain artifact-only; a matching version tag also prepares a draft release. The binary is not code-signed; verify the source and hash before use. Do not disable security software or bypass an unexpected warning.
+GitHub Actions → Native Windows executable → Run workflow → 下载成功构建的 `D75Gateway-Windows-x64`。匹配 Tag 自动准备草稿 Release；手动构建只生成 artifact。解压包含 `D75Gateway.exe`（无控制台 GUI）、`D75Gateway-CLI.exe`（控制台）、双语文档、许可通知及 SHA256。二进制未代码签名，核对来源及哈希，不绕过未知警告。
 
-For a developer build on Windows with Python 3.12 x64 installed:
+开发者可在 Windows x64 Python 3.12 环境构建：
 
 ```powershell
 python -m tests.run_offline
 powershell -ExecutionPolicy Bypass -File .\scripts\build_windows.ps1
 ```
 
-The execution-policy option is scoped to that PowerShell process; the script does not change machine policy. Inspect the script before running it. Build tools are not required on the end-user PC. Output is `dist\D75Gateway.exe` and `dist\D75Gateway-CLI.exe`. Both executables are configured to embed the four supplied default voice banks and the initial host catalog, not private runtime data. Check the packaged dependency notices and project licensing before publicly redistributing the binary.
+执行策略仅限该 PowerShell 进程，请先审查脚本。产物在 `dist\`，终端用户不需构建工具。默认语音/Hosts 内嵌而私有运行数据不内嵌；公开分发前审查权利。
 
-## Pair and start
+## 配对与启动
 
-1. Stop the existing Linux/WSL gateway or other software using the radio. If the Bluetooth adapter is currently attached to WSL, return it to Windows with `usbipd detach --busid YOUR_BUSID`. This one-time migration command is not required for native operation.
-2. In Windows Settings, open Bluetooth & devices and pair the TH-D75. Make sure its Bluetooth Classic capability is available, and put the radio into Bluetooth Reflector Terminal Mode. No outgoing virtual COM port is required.
-3. Double-click `D75Gateway.exe`. The native launcher starts a private local Web server. First launch opens the setup page in the default browser; select a cached paired radio or enter its Bluetooth address, your authorized callsign, and an optional startup reflector. Network TX is off until explicitly enabled. Save, then start the gateway.
-4. Open Dashboard in the launcher at any time, including when the radio is stopped. Its short-lived login ticket is exchanged for a session token. Use Copy token and enter it manually if automatic login fails. Stop releases the radio while retaining management access. Closing the window hides it when the tray is available; use Exit to shut down the application. See [launcher](windows-launcher.md) and [configuration](configuration.md).
+1. 停止其他网关。若适配器被 WSL 使用，Windows PowerShell 执行 `usbipd detach --busid YOUR_BUSID`（只在迁移时需要）。
+2. Windows 蓝牙设置配对 TH-D75，确认 Classic 并进入蓝牙 Reflector Terminal Mode，不需要虚拟 COM。
+3. 双击 GUI，首次打开配置浏览器。顶部并列 **简体中文 | English**，新装中文、旧有效偏好继承。选择语言后独立保存，重启恢复；不改变语音。
+4. 输入合法呼号、配对设备或真实地址、可选启动目标。默认只接收，明确授权后才能启 TX；保存并 Start。
+5. Open Dashboard 可随时使用一次性票据打开，失败时 Copy token 手动登录。Stop 释放电台但保持管理；托盘可用时关闭窗口隐藏，Exit 才退出。详见 [启动器](windows-launcher.md) 与 [配置](configuration.md)。
 
-First launch copies the bundled voice pairs and host tables into the writable user folder. Existing files are preserved. No TTS tools, codec or initial host download is needed for a listed reflector. If a voice pack is missing, speech-free operation remains supported. Listen-only is recommended for initial testing.
+## 私有数据与迁移
 
-## Data and migration
-
-The default writable directory is `%LOCALAPPDATA%\D75Gateway`:
+默认 `%LOCALAPPDATA%\D75Gateway`：
 
 ```text
 D75Gateway/
-  audio/               # installed AMBE + INDX pairs
-  hosts/               # managed host tables, local overrides, snapshots
-  config.local.json    # private launcher choices
-  state.json           # link intent
-  web.json             # dashboard settings
-  web.token            # private access token
-  history.sqlite3      # local QSO and link metadata
-  gateway.log          # rotating private log
-  launcher.lock        # single-instance coordination
+  audio/               # AMBE/INDX
+  hosts/               # 运行目录、覆盖及快照
+  config.local.json    # 电台
+  state.json           # 连接意图
+  web.json             # 收藏与语音
+  ui-language.json     # 管理界面语言
+  web.token            # 私有令牌
+  history.sqlite3      # 历史
+  gateway.log          # 轮转日志
+  launcher.lock       # 单实例锁
 ```
 
-Install missing default resources by starting the executable or running `D75Gateway-CLI.exe --resources --install-defaults`. If migrating from Linux/WSL, stop both gateways and copy the contents of the previous `d75gateway/resources/audio/` and `d75gateway/resources/hosts/` into the corresponding Windows folders. Include custom host override and upstream metadata files. Do not publish mutable local resources, history, local configurations or tokens. Voice pairs generated for RC1/RC2 can be reused without re-encoding. Windows uses inherited user-profile ACLs, not POSIX chmod. Keep the data directory in your own private profile, not on a shared drive. Restart the app after adding voice packs.
+首次运行只复制缺失资源；可用 `D75Gateway-CLI.exe --resources --install-defaults`。迁移 WSL 前停两端程序，复制原 audio/hosts（包含覆盖及上游元数据）；RC1/RC2 语音可直接用。不要公开私有目录、历史和凭证；NTFS 使用用户 ACL 而非 chmod。新增语音后重启。启动器不安装服务、驱动、防火墙、计划任务，正常无需管理员权限；按需审查系统提示。
 
-The launcher does not install services, drivers, firewall rules or scheduled tasks. It does not require elevation for normal operation. Some Windows installations may display firewall or Bluetooth permission prompts; review them rather than granting unnecessary public network access. A working Windows Bluetooth Classic adapter and compatible driver, a paired radio, and internet access for reflector operation are still required.
-
-## Commands (PowerShell)
+## PowerShell 命令
 
 ```powershell
 .\D75Gateway-CLI.exe --version
 .\D75Gateway.exe --setup
+.\D75Gateway.exe --minimized
 .\D75Gateway-CLI.exe --console
 .\D75Gateway-CLI.exe --console-setup
 .\D75Gateway-CLI.exe --gui-check
@@ -63,34 +62,18 @@ The launcher does not install services, drivers, firewall rules or scheduled tas
 .\D75Gateway-CLI.exe --help
 ```
 
-The Bluetooth check without an address only creates a socket; with a real address it connects to RFCOMM channel 2 and closes it without sending audio or network traffic. Stop the gateway before checking an already paired radio. If no Bluetooth controller is present, the socket test may fail. Resource checking retains the stricter legacy checks for two English voice packs and all host lists, even when the launcher can run without speech.
-
-All normal gateway CLI options are also accepted, e.g. an independent local Echo test without network mode or installed voice packs:
+不带地址的 Bluetooth check 只创建 socket；带地址尝试 RFCOMM channel 2 并关闭，不发语音/网络。先停止网关。资源检查严格要求两套英文及 Hosts，缺语音时运行仍可显式允许：
 
 ```powershell
 .\D75Gateway-CLI.exe --callsign N0CALL --address 00:11:22:33:44:55 --allow-no-audio --run
 ```
 
-Use your real callsign/address when testing. For an explicit persistent startup target, use the documented `--force-reflector` along with `--state-file` and `--reflector`; the launcher normally honors saved link intent, including explicit unlink. `--setup` opens the GUI and Settings without automatically starting the radio. `--console` and `--console-setup` preserve the older console workflow. Saved link intent is used only when Restore last link is enabled. For a corrupt launcher configuration, back up and remove only `config.local.json` to re-enter the setup wizard. A corrupt or non-private token should be replaced deliberately, not silently overwritten.
+用合法真实呼号和地址替换。`--force-reflector` 须与 `--state-file`、`--reflector` 一起使用；管理模式正常尊重保存的连接意图。`--setup` 不自动启电台，`--console` 保留旧 CLI。损坏配置先备份，仅在有意重新配置时移除 `config.local.json`；令牌须明确修复。PyInstaller onefile 启动解包至临时目录，数据另存；TTS/FFmpeg/xombe 非运行依赖。`--voice-preview` 仅播放已准备的帧。
 
-The executable includes the interpreter, standard library, Tcl/Tk, tray dependencies, dashboard assets and default resources. PyInstaller one-file mode extracts its own runtime to a temporary directory during startup. Mutable settings and host updates remain in the separate user data directory. TTS/FFmpeg/xombe are optional development tools for creating speech packs, not part of the executable. The `--voice-preview` subcommand can play an already prepared D-STAR sample without encoding tools.
+## 实现与验证
 
-## Implementation and testing
+- 命名 mutex 排他、CRT 文件锁、分 Winsock provider 读就绪；`perf_counter` 高精度 Windows 修复保持 50/20 ms 节奏，无追赶突发。文件原子替换，Windows 无 POSIX 目录 fsync，不保证断电元数据持久性。
+- GUI PE subsystem 与 CLI 分离；关闭无关 Terminal 不应退出 GUI。实测 Explorer 与 Terminal 启动、关闭 Terminal、托盘/恢复/Exit。错误见 `launcher-startup.log`、`gateway.log`。
+- 依次运行 CI 构建、无 Python 机器 smoke test、蓝牙 socket/连接、本地 Echo、登录、语音、各反射器接收及合法 TX、重连、持续接收计时、启停与语言恢复。合成测试不证明实体质量。历史与 Web 均本地，见 [隐私](history.md)。
 
-- Native CPython `socket.AF_BLUETOOTH` / `socket.BTPROTO_RFCOMM`, remote channel 2, no external Bluetooth bridge.
-- Named Windows kernel mutex for radio ownership, CRT file lock for host refresh; Linux retains its existing abstract socket and `flock` mechanisms.
-- Winsock `select()` cannot mix sockets from different service providers. Poll each provider independently with a bounded radio wait, using the validated high-resolution `perf_counter()` Windows timing hotfix and retaining the 50 ms header / nominal 20 ms voice scheduling. Actual Windows scheduling and audio quality require physical measurement; no catch-up bursts are introduced.
-- State and dashboard settings use same-directory atomic replacement and file flush. The additional POSIX directory fsync is omitted on Windows; power-loss metadata durability is not asserted there.
-- Optional speech-free startup is explicit (`--allow-no-audio`); never transmit synthetic test frames as status audio. Existing valid voice banks still work.
-
-Validation order: Windows Actions offline tests and executable smoke tests, native socket check, radio connection check, local Echo, web authentication and local speech preview, each supported reflector in receive-only mode, authorized TX, reconnect/recovery, repeated startup and graceful shutdown. Confirm voice pacing and quality on the actual TH-D75 before describing Windows as stable. Test with no installed Python on a clean Windows machine.
-
-References:
-- https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-and-socket
-- https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-and-connect
-- https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-select
-- https://pyinstaller.org/en/stable/
-
-Persistent history is enabled by default in network mode. The dashboard and exports remain loopback-only; see [history and privacy](history.md). Use normal CLI options including `--no-history`, `--history-days` and `--history-file` for explicit configurations.
-
-The graphical executable is linked as a GUI-subsystem PE file, not a console executable with a hidden window. Closing an unrelated terminal should not terminate it. `--minimized` starts the packaged GUI in the tray (or minimized if tray initialization is unavailable). Test both Explorer launch and launch from PowerShell/Windows Terminal, close that terminal, and confirm that an active gateway stays online. `D75Gateway-CLI.exe` intentionally remains attached to its console for diagnostics. Startup errors are recorded in `launcher-startup.log` under the private data folder; operational logs remain in `gateway.log`.
+参考：[Windows Bluetooth](https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-and-socket)、[Winsock select](https://learn.microsoft.com/en-us/windows/win32/api/winsock2/nf-winsock2-select)、[PyInstaller](https://pyinstaller.org/en/stable/)。

@@ -1,12 +1,11 @@
-# Native Windows launcher
+**简体中文** | [English](windows-launcher.en.md)
 
-The default Windows executable opens a small Tk window and a private Web management service. All detailed configuration is shared with the Web dashboard. The application can run without a radio connected. The first-run browser prompts for station configuration and explicit Start. Existing valid 0.8.1 settings are loaded and can start automatically when configured to do so.
+# Windows 原生启动器
 
-- Start/Stop control the gateway worker, not the Web listener. Stop may wait for outstanding socket operations or an active bounded Hosts request. Do not force-kill an application that is shutting down normally.
-- Open Dashboard and Settings open the local browser using a short-lived one-use login ticket. Copy token provides manual access. Do not share the token or unredacted logs.
-- The launcher displays Bluetooth/link status, activity, uptime and process statistics. View Logs shows a bounded recent log; rotating files are stored under the private user data directory.
-- Close hides the window when the tray is available. Restore through the tray and choose Exit for graceful shutdown. If tray support cannot initialize, normal window closing exits instead. The primary `D75Gateway.exe` is a true windowed application; it does not open an attached terminal. The separate `D75Gateway-CLI.exe` retains console behavior.
+默认 `D75Gateway.exe` 打开小型 Tk 窗口及独立回环 Web 管理服务，首次引导配置站点；有效旧配置可按设置自动启动。Start/Stop 控制 worker，不控制 Web 服务。停止可能等有界 socket 或 Hosts 操作完成，不应强杀正在正常退出的程序。
 
-The Windows x64 build bundles Python, Tcl/Tk, optional tray libraries, Dashboard assets and default resource files. End users need no separate Python or third-party gateway software. Pair the radio using Windows Bluetooth Classic settings first. `D75Gateway-CLI.exe --console` retains the legacy console entry; `--console-setup` prompts for console settings. `D75Gateway.exe --setup` opens the graphical launcher without automatically starting the radio. `--gui-check` is a build smoke test, not a hardware test. See [Windows](windows.md) and [configuration](configuration.md).
+Open Dashboard/Settings 通过短期一次性票据打开浏览器，Copy token 支持手动登录。顶部显示简体中文/English 并列按钮，登录后保存至应用私有文件，重启恢复，独立于 AMBE。启动器显示蓝牙、连接、活动、运行时长、进程统计；View Logs 显示有界日志，轮转日志在用户数据目录，勿分享未脱敏信息。
 
-The Start with Windows checkbox writes a per-user Run entry only after explicit opt-in and starts the same packaged GUI with `--minimized`. Unchecking removes the entry. Moving the executable requires enabling it again. Check for Updates is a manual HTTPS request to the official GitHub release API; it compares stable version numbers and offers to open the releases page, without downloading or installing anything. COM/SPP is not a second backend; native RFCOMM channel 2 remains the transport. The 0.8.3 desktop and frozen package require actual Windows validation.
+托盘可用时关闭窗口隐藏，恢复后选择 Exit 正常结束；托盘不可用时关闭窗口将退出。GUI 无控制台；`D75Gateway-CLI.exe` 保留 CLI。`--console`、`--console-setup` 为旧命令模式；GUI `--setup` 不自动启动，`--gui-check` 为构建 smoke test。
+
+Start with Windows 仅明确勾选时写用户 Run 项，使用 `--minimized`；取消移除，移动 EXE 后需重新启用。Check for Updates 手动通过 GitHub HTTPS stable release 查询，仅提供打开网页，不自动下载/安装。COM/SPP 不是第二后端，仍用 RFCOMM channel 2。实际 v0.8.6 EXE 和 TH-D75 回归仍需进行。[Windows](windows.md) · [配置](configuration.md)

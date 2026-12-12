@@ -1,31 +1,28 @@
-# Dashboard density and favorite ordering
+**简体中文** | [English](dashboard.en.md)
 
-## Layout
+# 控制面板、语言与收藏夹
 
-Compact is the default density in all six pages. Desktop layouts use the full available width, with reflector control and Favorites side by side on wider screens. Tables scroll inside their containers when necessary and retain the header. On smaller screens the layout stacks sections and preserves touch-friendly controls.
+## 界面语言与布局
 
-The **Compact / Comfortable** selector beside the language selector is stored in the current browser's local storage. It is independent of gateway configuration and never changes audio timing. If browser storage is unavailable, the current session still works; defaults apply next time.
+顶部并列显示 **简体中文 | English**，当前选项高亮，键盘与触控均可使用。点击后立即更新各页控件、首次配置和任务状态标签；服务器原始错误及日志仍按原文显示。管理应用登录后将语言保存到 `ui-language.json`，新装默认中文，有效旧偏好自动迁移，重启时自动恢复。不影响 AMBE 播报语言。未登录可先选择，登录成功后持久化；写入失败显示提示并恢复服务器确认的选择。
 
-## Favorite order
+Compact 默认在六页生效，桌面充分利用宽度，反射器与收藏并排；窄屏改为纵向，触控区域保留。表格内部滚动且固定表头。Compact/Comfortable 在当前浏览器保存，与应用语言和语音时序独立；浏览器存储不可用时本次仍能操作。
 
-1. Select **Manual order** in Favorites. Clear any text search before moving entries.
-2. Select **All groups** to reorder the full list, or select one group (including Ungrouped) to move entries only among that group's existing slots. Moving a favorite never changes its group.
-3. Drag the handle onto another row on a desktop, or use the move-to-top, up, down and move-to-bottom buttons. The buttons also work with keyboard and touch navigation.
-4. The server saves the order to the existing Web settings file. A successful persistence message confirms the write; if no settings file is configured, the order is in RAM only. A write failure is reported, rather than claiming durable storage.
+## 收藏顺序
 
-The existing array order is retained on upgrade; there is no schema migration. New entries are appended. Editing a note or group retains that entry's position. JSON exports contain entries in the saved order. Import places file entries in file order first, then appends unmatched existing favorites in their previous order. Duplicate or invalid imports are rejected. The same target cannot appear twice.
+1. 选择 Manual order，清除文本筛选。
+2. All groups 调整全部；选择某组（含未分组）时只移动该组原有位置，不改变所属组。
+3. 桌面拖拽或使用置顶、上移、下移、置底按钮（兼容手机和键盘）。
+4. 服务器将顺序保存在原有 Web settings 数组中；保存失败会提示。升级保留原数组，新增追加末尾，修改备注/分组不移动位置。
 
-The name, protocol, recent-link and most-linked views are presentation-only. Switching back to Manual restores the saved order. Recent link time uses the retained local history and available current-session events; Most linked counts retained successful link events, including read-only confirmations. With no history, equally ranked entries remain in manual order. No external services are queried.
+JSON 导出按保存顺序；导入先采用文件顺序，再按旧顺序追加未匹配项，拒绝重复或不合法目标。按名称、协议、近期连接、成功次数排序只改变展示，不覆盖手动顺序；次数基于保留的本地成功连接历史，包括只读连接。无历史时同排名按手动顺序。多个浏览器并发更新时拒绝过期修改。排序不执行 Link/Unlink，管理模式已配置且运行/停止时可操作，启停过渡期暂禁用。
 
-If another browser changes the favorites before your save, the server rejects your stale update; refresh and retry. Reordering does not link or unlink a reflector. It is available while a configured managed gateway is stopped or running. A gateway transition temporarily disables editing. Existing token authentication and TX opt-in apply.
+## 可编辑反射器下拉框
 
+主连接、添加收藏、启动反射器共享同一组件。可输入完整目标 `XLX002C`、前缀 `XLX` 或数字 `002`；实时不区分大小写过滤，失败或无匹配仍可手动输入。点击箭头打开/关闭，清空后优先显示收藏及最近成功连接。
 
-## Editable reflector picker
-
-The Link target, Add Favorite target and Startup reflector field share an editable combo box. Type a full target such as `XLX002C`, a prefix such as `XLX`, or a numeric substring such as `002`. The popup filters current Hosts as you type and preserves the entered value when there is no match or the catalog is temporarily unavailable. Use the arrow button to open or close the popup. Clear the input to browse all entries, starting with saved favorites and recently linked targets.
-
-- Select a module A–Z using the module selector. A full typed target selects its exact module. Favorite and recent shortcuts keep their own module. The default module is A until another module is entered or selected.
-- Use Up/Down and Enter to choose a suggestion, Escape to close, or click/tap a row. Enter only selects a suggestion; it never connects. Click Link to connect, Add to save a favorite, or Save configuration to save the startup reflector.
-- Hosts results are paged (80 base names per page). The count describes catalog matches, not online modules. Up to 12 matching favorites and 12 recent links are included on the first page; exact duplicate targets are suppressed. Use the page buttons or type more characters to narrow the results.
-- Matching uses the current effective host catalog including local overrides. An open popup refreshes when the catalog changes, with a short input debounce and stale-response protection. An unlisted full target may still be typed; the existing link validation and resolution policy applies.
-- No list entry implies live availability, module availability or permission to transmit. Actual link confirmation remains in the task panel.
+- Module A–Z 选择候选模块，完整输入采用明确后缀；收藏和近期记录保留自己的模块，初始模块 A。
+- 方向键、Enter、Esc、点击/触控均可操作。选择只填充输入框，必须显式 Link、Add 或 Save。
+- Hosts 每页 80 个基础名称；首页最多 12 个匹配收藏及 12 个近期记录，去重；结果数量不是在线模块数量。
+- 使用当前有效 Hosts（含自定义覆盖）；即使记录数不变，内容变化也会刷新。快速输入防止旧异步结果覆盖新查询。
+- 未列出的完整目标仍可输入，使用原有验证与解析流程。存在于目录中不代表在线、模块可用或允许 TX；以任务面板实际确认结果为准。

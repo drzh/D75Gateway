@@ -1,65 +1,59 @@
+**简体中文** | [English](README.en.md)
+
 # D75Gateway
 
-**Version 0.8.5** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
+**版本 0.8.6** · Windows（原生预览）、Linux、Raspberry Pi / Pi-Star、WSL2 · [GitHub](https://github.com/drzh/D75Gateway)
 
-A lightweight D-STAR Bluetooth gateway for the Kenwood TH-D75. It runs on Linux with Python 3.7+ and a Bluetooth controller supporting classic RFCOMM. The core gateway uses only the Python standard library.
+D75Gateway 是为 Kenwood TH-D75 开发的轻量级 D-STAR 蓝牙网关。Linux 使用 Python 3.7+ 与支持 Classic RFCOMM 的蓝牙控制器，核心仅依赖 Python 标准库。原生 Windows x64 版本使用 CPython Winsock 蓝牙接口，用户无需安装 Python 或 WSL。维护者已确认 v0.8.5 实测通过；v0.8.6 仍需重新进行 Windows 构建及实体通联回归。Android 已列入路线图，本版仅提供移植基础，尚无 APK；macOS 暂不支持。
 
-D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; The maintainer reports successful native RFCOMM and uninterrupted receive audio with the 0.8.1 timing hotfix. The 0.8.3 windowed launcher, CLI build, and physical radio require fresh Windows validation. macOS is not supported.
+## 主要功能
 
-## Features
+- REF (DPlus)、XRF (DExtra)、DCS、XLX（DCS 或 DExtra）；本地 Echo、Info、连接/断开语音播报及蓝牙、网络自动恢复。
+- 可持久化连接意图，区分期望目标与实际确认，保留显式断开和服务器拒绝语义。网络 TX 默认关闭，需操作员明确授权。
+- 六页 Web 控制面板，中英文即时切换；反射器实时搜索下拉框、模块 A–Z、分组收藏、拖拽排序和最近连接。
+- 按任务 ID 更新排队、运行、完成、失败、取消和超时结果，不把进入队列当作连接成功。
+- 本地 SQLite 通联流及连接历史、Last Heard、1/7/30 天统计、CSV/JSON 与 RX ADIF 导出（接收观察，不等于双向 QSO）。
+- 自带美式/英式英文和普通话男女声四套 AMBE 语音及初始 Hosts；后台 HTTPS 刷新、用户覆盖和导入导出。
+- Windows 独立 GUI/CLI、托盘、可选登录启动、私有配置、日志、系统监控与脱敏诊断导出。
 
-- REF (DPlus), XRF (DExtra), DCS, and XLX via DCS or DExtra.
-- Local Echo, Info, link/unlink announcements, Bluetooth and network recovery.
-- Optional persistent link intent, including explicit unlink and server refusal handling.
-- English and Simplified Chinese web dashboard, favorites, and independent voice settings.
-- Local SQLite QSO metadata and reflector link history, persistent Last Heard, search, rolling statistics, CSV/JSON export and configurable retention.
-- Bundled English and Mandarin voice pairs and an initial reflector catalog; no first-run resource download is needed for a known target.
-- Optional Mandarin AMBE generation, compact token spacing, whole-identifier clips and local voice preview.
-- Managed HTTPS reflector host lists, configurable fallback sources, local overrides, background refresh and status reporting.
+## 0.8.6 更新
 
-- Native Windows launcher, optional tray, independent Web setup and lifecycle control, private saved configuration and local rotating logs.
-- Background system monitoring and observed voice-frame and buffer metrics, without changing protocol timing.
+- 全新安装默认中文。控制面板顶部始终并列显示 **简体中文 | English**，不再使用下拉菜单；首次配置前也可切换，登录后保存到应用数据目录，重启自动恢复，语音选择独立。
+- 所有用户文档提供中文默认版及英文详细版，并可点击顶部语言链接切换。Windows 发布包保留双语指南。
+- 增加可注入的 `RadioTransport` 接口，为未来 Android 原生蓝牙适配奠定基础。Windows/Linux 默认路径继续使用 RFCOMM channel 2，50 ms 首帧间隔及 20 ms 语音节奏不变。
 
-## Native Windows executable
+详见 [发布说明](docs/release-notes-v0.8.6.md) 与 [Android 路线](docs/android.md)。
 
-See [native Windows setup and build](docs/windows.md). The Windows CI workflow is designed to produce a standalone windowed `D75Gateway.exe` and console `D75Gateway-CLI.exe` without requiring WSL or a separately installed Python on the end-user PC. The portable launcher stores private files in `%LOCALAPPDATA%\D75Gateway`. The first launch copies the bundled voice banks and host tables into the writable user directory without replacing existing data. Speech-free operation is still available with `--allow-no-audio` if no bank is present. A Windows Bluetooth Classic adapter remains necessary. The native Windows preview is loopback-only. Double-click `D75Gateway.exe` to open the launcher without a console. Use `D75Gateway-CLI.exe` for command-line diagnostics. On first use, configure the station in the browser, then start the gateway. The dashboard remains accessible while the radio is stopped. See the [launcher guide](docs/windows-launcher.md). The bundled tray libraries do not need separate installation.
+## Windows 快速开始
 
-## Quick start
+从 [Releases](https://github.com/drzh/D75Gateway/releases) 或成功的 Actions 构建下载 `D75Gateway-Windows-x64`，解压后双击 `D75Gateway.exe`（GUI，无终端窗口）。`D75Gateway-CLI.exe` 用于命令行诊断。先在 Windows 配对 TH-D75，将电台设为蓝牙 Reflector Terminal Mode；不要让 WSL 或其他程序同时占用适配器/电台。
 
-Clone the repository and run from its root. If you downloaded a source archive instead, extract it and enter the `D75Gateway` directory. Installation with pip is optional.
+首次启动打开配置向导，填入合法呼号、蓝牙地址和可选启动反射器，保存后启动。默认仅接收；启用 TX 前确认授权。关闭 GUI 窗口可隐藏到托盘（若托盘可用），Stop 仅停止网关，Exit 才退出管理服务。私有数据保存在 `%LOCALAPPDATA%\D75Gateway`，升级不要删除此目录。具体操作、构建与诊断见 [Windows 指南](docs/windows.md) 和 [启动器](docs/windows-launcher.md)。
+
+## Linux / Raspberry Pi / WSL 快速开始
 
 ```bash
 git clone https://github.com/drzh/D75Gateway.git
 cd D75Gateway
-```
-
-```bash
 python3 -m d75gateway.resource_setup --install-defaults
-python3 -m d75gateway --help
+python3 -m d75gateway.resource_setup --check
+python3 -m d75gateway --callsign N0CALL --self-test
 python3 -m tests.run_offline
 ```
 
-The archive includes four default AMBE voice pairs and three host tables with upstream baselines. The gateway seeds missing defaults automatically at startup; no TTS, codec, Pi-Star import or first-run HTTP download is required for the supplied catalog. Existing local data is never replaced by the seed. Validate it with:
+如已下载源码包，解压后进入目录即可。可选 `python3 -m pip install .`。原 `d75_web_gateway.py` 入口仍兼容。默认资源只复制缺少的文件，绝不覆盖用户已有语音和 Hosts。只读 Pi-Star 应选择独立可写的 `--data-dir`，程序不会修改系统挂载或安装服务。
+
+### 管理模式（推荐）
 
 ```bash
-python3 -m d75gateway.resource_setup --check
-python3 -m d75gateway --callsign N0CALL --self-test
+python3 -m d75gateway --web-ui --data-dir "$HOME/.local/share/d75gateway"
 ```
 
-Use `--hosts-from DIR` and `--audio-from DIR` to import from explicit locations, or `--download-missing` to fetch missing host lists if the configured sources are reachable. See [runtime resources](docs/resources.md) and [managed host lists](docs/hosts.md). `N0CALL` and the MAC address below are placeholders; use your own authorized amateur radio callsign and radio address. The legacy `d75_web_gateway.py` entry point still works when deployed alongside the complete `d75gateway/` package.
+访问打印的回环 URL，使用私有 token 登录，配置电台。之后始终使用同一数据目录；无需 GUI 依赖。远程 Linux 请用 SSH 隧道访问而非公开 HTTP。见 [配置](docs/configuration.md) 与 [WSL](docs/wsl.md)。
 
-For a writable development environment, optional installation is available:
+### 直接命令行运行
 
-```bash
-python3 -m pip install .
-d75gateway --help
-```
-
-## Run on Linux or Pi-Star
-
-Pair the TH-D75 with Linux and select Bluetooth Reflector Terminal Mode. Stop any other gateway using the radio, including D75Link if it is installed and active. Do not run two gateways against the same Bluetooth radio. The program does not install or manage system services.
-
-The following starts in listen-only mode. Add `--enable-tx` only after verifying reception and when authorized to transmit.
+先配对 TH-D75 并进入 Bluetooth Reflector Terminal Mode；停止其他网关（含已安装且活动的 D75Link）。使用自己的合法呼号及真实蓝牙地址替换示例。
 
 ```bash
 sudo python3 -m d75gateway \
@@ -71,102 +65,45 @@ sudo python3 -m d75gateway \
   --network --run
 ```
 
-The initial reflector must resolve from the seeded/local host catalog or a successful bootstrap download. A usable partial local catalog can start without waiting for HTTP downloads; any missing tables are refreshed in the background when enabled. To run without any host download attempts, add `--hosts-offline` (local host records are still required in network mode). The gateway accepts an explicitly absent D75Link systemd unit but refuses Bluetooth startup if the old service is running or its state cannot be established.
+默认仅接收；确认接收正常且具备许可后才添加 `--enable-tx`。启动目标必须能通过有效 Hosts 解析。可用的部分目录允许先启动，后台补齐；`--hosts-offline` 禁止下载但仍需本地记录。如果 D75Link 服务状态无法确认，程序拒绝占用电台，不会主动修改服务。
 
-For Windows WSL setup, see [WSL installation](docs/wsl.md).
-
-### Managed Web setup (optional)
-
-The same Web configuration and lifecycle manager runs without a desktop GUI on Linux and WSL:
-
-```bash
-python3 -m d75gateway --web-ui --data-dir "$HOME/.local/share/d75gateway"
-```
-
-Use a private writable directory and sufficient Bluetooth permissions. Open the printed loopback URL, enter the access token from the printed file path, and configure your station. The new directory is seeded with defaults; copy existing private configuration or resources deliberately if migrating. See [configuration](docs/configuration.md) and [monitoring](docs/monitoring.md). Existing CLI workflows are unchanged.
-
-### Direct CLI Web dashboard
-
-Create a private access token before starting the gateway:
+直接模式启用 Web：
 
 ```bash
 sudo bash -c 'umask 077; test -s /tmp/d75gateway-web.token || python3 -c "import secrets; print(secrets.token_urlsafe(32))" > /tmp/d75gateway-web.token; chmod 600 /tmp/d75gateway-web.token'
 ```
 
-Append these arguments to the previous gateway command:
+在上面的启动命令中追加：
 
 ```bash
 --web --web-bind 127.0.0.1 --web-port 8765 \
---web-language en_US \
 --web-token-file /tmp/d75gateway-web.token \
 --web-settings-file /tmp/d75gateway-web.json
 ```
 
-For a remote Linux host, create an SSH tunnel with `ssh -L 8765:127.0.0.1:8765 user@HOST` and open `http://127.0.0.1:8765`. Retrieve the token with `sudo cat /tmp/d75gateway-web.token`. WSL normally provides localhost forwarding to the Windows browser. You can explicitly bind to `0.0.0.0` for trusted LAN access, but the server uses unencrypted HTTP. Do not expose its port to the public internet. There is no remote PTT feature.
+`--web-language en_US` 可设置无已保存配置时的初始语言。未显式指定设置文件时默认 `DATA_DIR/web.json`。`/tmp` 仅适合测试；长期使用选择私有可写的持久目录。远程访问：`ssh -L 8765:127.0.0.1:8765 user@HOST`，再打开 `http://127.0.0.1:8765`；用 `sudo cat /tmp/d75gateway-web.token` 查看令牌。HTTP 未加密，勿将端口暴露到公网。无 Web PTT。
 
-The dashboard can switch between English and Simplified Chinese independently of voice language. It also shows the host catalog by reflector prefix and the refresh source, status, and last successful refresh. Change the refresh interval for the current process or trigger a manual refresh when enabled.
+## 管理与维护
 
-`/tmp` is suitable only for testing; files may be lost after reboot. For lasting deployments, put your data directory, state, token and settings in private, writable persistent paths. On read-only Pi-Star installations, do not remount the system from the gateway.
+- [控制面板、语言、收藏夹及反射器下拉框](docs/dashboard.md)
+- [任务反馈](docs/tasks.md)
+- [Hosts 管理及自定义覆盖](docs/hosts.md)：默认每 24 小时尝试授权 HTTPS 来源，`--hosts-update-hours 0` 只关闭周期更新，`--hosts-offline` 关闭所有在线刷新。手动维护：`python3 -m d75gateway.host_update --missing-only` 或不带该参数。
+- [通联历史及隐私](docs/history.md)：默认保留 90 天，`--history-days 0` 无限保留，`--history-file` 指定路径，`--no-history` 禁用采集而不删除旧文件。
+- [语音资源](docs/voice.md) 与 [默认资源](docs/resources.md)：可复用旧 AMBE/INDX，`--allow-no-audio` 允许无语音播报运行；TTS/编码器不是运行时依赖。
+- [系统监控与脱敏诊断](docs/monitoring.md)、[故障排查](docs/troubleshooting.md)
 
-## Persistent QSO history
+## 开发与发布
 
-Network mode records completed accepted RX/TX streams and reflector link events in `DATA_DIR/history.sqlite3` by default. The dashboard supports callsign, reflector, direction and date filters, persistent Last Heard, 1/7/30-day rolling statistics and CSV/JSON exports. The radio loop performs no SQL or disk writes for history. The history is local-only and contains metadata, not audio or slow-data payloads. The default retention is 90 days; set `--history-days 30`, `--history-days 0` (unlimited), `--history-file /path/to/history.sqlite3` or `--no-history` for privacy. See [history and privacy](docs/history.md).
-
-## Voice banks
-
-The default gateway voice uses existing English AMBE assets. A missing or invalid optional Mandarin bank falls back to English. The v0.8 voice generation tool supports trimming outer silence and pre-generating favorite reflector identifiers. Existing voice banks remain compatible; there is no need to regenerate v0.8 banks when upgrading to v0.8.3. See [voice bank generation](docs/voice.md).
-
-## Managed host lists
-
-The private internal directory defaults to background refresh every 24 hours. The updater tries Pi-Star and the publicly documented PA7LIM/BlueDV host-list endpoint in order, using the next source if a request fails or a response is invalid. Source availability is not guaranteed. Configure your own authorized HTTPS sources with repeatable `--hosts-source` arguments. Validated local data stays available if a refresh fails. For manual maintenance with the gateway stopped:
+[架构](docs/architecture.md) · [测试](docs/testing.md) · [自动发布](docs/release.md) · [贡献](CONTRIBUTING.md) · [开发约定](AGENTS.md) · [更新记录](CHANGELOG.md) · [第三方来源与授权](NOTICE.md)
 
 ```bash
-python3 -m d75gateway.host_update --missing-only
-python3 -m d75gateway.host_update
+python3 -m tests.run_offline
+node tests/favorites_ui.js
+node tests/reflector_combo_ui.js
+node tests/diagnostics_ui.js
+python3 scripts/check_docs.py
 ```
 
-Use `--hosts-update-hours 0` for manual-only updates (and initial bootstrap when necessary) or `--hosts-offline` to prevent all startup, automatic and web-initiated downloads. Explicit external host directories are not refreshed by default. See [refresh policy and local overrides](docs/hosts.md).
+提交后确认 CI 通过，再推送与内部版本一致的 `v0.8.6` 标签。工作流构建 Windows 双 EXE、源码和 Wheel，创建待审核 Draft Release，不覆盖已发布版本。中英文文档需同步维护，代码标识符、协议和命令参数保持英文。
 
-## Development and release
-
-- [Architecture and module boundaries](docs/architecture.md)
-- [Testing and release procedure](docs/testing.md)
-- [Contributing](CONTRIBUTING.md)
-- [Repository instructions](AGENTS.md)
-- [Protocol references and licensing](NOTICE.md)
-- [Changelog](CHANGELOG.md)
-
-All repository documentation, release notes and developer instructions are maintained in English for the global amateur radio community. This does not restrict localized user interfaces or voice prompts.
-
-The repository excludes private radio captures, operator-specific callsign and MAC configuration, access tokens, D75Link binaries, private runtime databases, mutable host snapshots, generated voice work files and optional TTS/codec binaries. The maintainer-supplied default voice and host assets are included under `resources/defaults/`; redistribution authorization is not independently verified. A project-wide license has not yet been selected. Public visibility alone does not grant an open-source license; review source provenance and third-party rights before public redistribution or adding a license. See [NOTICE.md](NOTICE.md).
-
-## Version 0.8.3 highlights
-
-- Background task feedback is correlated by unique ID. A link is completed only after the matching server authentication or ACK; a preview completes after the local playback frames are sent. The task panel distinguishes failure, cancellation and timeout from a queued request.
-- Search and page through reflector names by protocol, select a module, manage grouped favorites, and quickly reconnect to recently confirmed targets.
-- Manage explicit per-name host overrides without rewriting the downloaded or bundled tables. Import/export favorites and overrides as JSON. See [Hosts](docs/hosts.md) and [task feedback](docs/tasks.md).
-- The Windows GUI uses the GUI PE subsystem; a separate CLI executable preserves diagnostic output. Login autostart is opt-in and update checks are manual.
-- A matching version tag builds the Windows package and wheel, generates checksums, and creates a draft release for maintainer review. See [release automation](docs/release.md).
-
-See [release notes](docs/release-notes-v0.8.3.md) for the scope and known validation limits.
-
-
-## Version 0.8.4 highlights
-
-- The responsive compact dashboard uses the available desktop width and a denser layout on all six pages. Use the density selector beside the language selector to switch to Comfortable; the preference is saved in the current browser.
-- The default Favorites sort is Manual. Drag a reflector or use move-to-top, up, down and move-to-bottom controls. The ordered list is saved with the existing Web settings, and survives restart, export and import. Filter by group to reorder only that group's slots. Clear the text filter before moving items. Automatic display sorts never replace the manual order.
-- Favorites can be sorted by name, recent link time, recorded successful link count or protocol. Counts are limited to retained local history; there is no external telemetry. When history is unavailable, usage sorting retains the manual order for equally ranked entries.
-- Export received stream observations as ADIF (`.adi`) with UTC timestamps, DIGITALVOICE/DSTAR and SWL marking. They are not confirmed two-way QSOs. CSV/JSON retain RX and TX metadata. See [history](docs/history.md).
-- English and Simplified Chinese translations are centralized in `web/assets/i18n.js`; runtime language and voice choices are unchanged.
-
-See [dashboard guide](docs/dashboard.md) and [v0.8.4 release notes](docs/release-notes-v0.8.4.md). The Windows and protocol layers, timing fix, bundled resources and local management security are preserved.
-
-
-## Version 0.8.5 highlights
-
-- Type a reflector directly or use the editable dropdown on the dashboard, Favorites form and startup configuration. Suggestions filter case-insensitively as you type; partial names, numeric substrings and full targets with module letters are supported. Favorites and recent successful links appear before paged current Hosts matches. Selecting a suggestion fills the field only; use Link, Add or Save explicitly.
-- Choose a module from A–Z in the dropdown. Catalog entries do not establish that a reflector or a module is online. Unlisted full targets can still be entered manually and use the existing resolver and validation path.
-- The dropdown refreshes when the runtime Hosts catalog changes, even if the number of entries stays the same. Older search responses cannot replace newer results.
-- System provides browser-local recent buffer/jitter charts, passive Bluetooth guidance and an allowlisted diagnostic JSON export. No credentials, callsigns, addresses, free-form logs or history records are exported. No external telemetry or new runtime dependencies.
-
-See [dashboard guide](docs/dashboard.md), [monitoring](docs/monitoring.md) and [v0.8.5 release notes](docs/release-notes-v0.8.5.md).
+仓库不应包含私有蓝牙抓包、呼号/MAC、令牌、用户历史或可变运行数据。维护者提供的默认语音/Hosts 为显式打包例外，公开分发授权尚未独立核实。项目尚未选定统一许可证；公开访问本身不等同于开源许可。发布前确认第三方权利与实际 Windows/电台测试结果。

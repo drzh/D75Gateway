@@ -38,11 +38,8 @@ try {
 } finally {
     if (Test-Path $testDir) { Remove-Item -Recurse -Force $testDir }
 }
-Copy-Item docs\windows.md dist\README-Windows.md -Force
-Copy-Item docs\configuration.md dist\configuration.md -Force
-Copy-Item docs\monitoring.md dist\monitoring.md -Force
-Copy-Item docs\windows-launcher.md dist\windows-launcher.md -Force
-Copy-Item NOTICE.md dist\NOTICE.md -Force
+Invoke-CheckedPython scripts/check_docs.py
+Invoke-CheckedPython scripts/package_docs.py dist
 # Collect build runtime licensing files for review and redistribution.
 Invoke-CheckedPython -c "from pathlib import Path; import sys,shutil,importlib.metadata as m; out=Path('dist')/'third-party-notices'; out.mkdir(exist_ok=True); src=Path(sys.base_prefix)/'LICENSE.txt'; assert src.is_file(), 'CPython LICENSE.txt missing'; shutil.copyfile(src,out/'CPython-LICENSE.txt'); d=m.distribution('pyinstaller'); files=[f for f in d.files or [] if 'license' in str(f).lower() or 'copying' in str(f).lower()]; [shutil.copyfile(d.locate_file(f),out/('PyInstaller-'+str(i)+'-'+Path(f).name)) for i,f in enumerate(files) if d.locate_file(f).is_file()]; assert any(out.glob('PyInstaller-*')), 'PyInstaller license metadata missing'"
 Invoke-CheckedPython scripts/collect_gui_notices.py

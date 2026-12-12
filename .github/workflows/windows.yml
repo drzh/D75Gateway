@@ -28,12 +28,9 @@ jobs:
           path: |
             dist/D75Gateway.exe
             dist/D75Gateway-CLI.exe
-            dist/README-Windows.md
-            dist/configuration.md
-            dist/monitoring.md
-            dist/windows-launcher.md
+            dist/*.md
+            dist/docs/
             dist/SHA256SUMS.txt
-            dist/NOTICE.md
             dist/third-party-notices/
           if-no-files-found: error
   release:
@@ -55,6 +52,7 @@ jobs:
         run: |
           python -c 'import os; from d75gateway import __version__; assert os.environ["GITHUB_REF_NAME"] == "v" + __version__, "Tag must match the package version"'
           python -m tests.run_offline
+          python scripts/check_docs.py
           node --check d75gateway/web/assets/dashboard.js
           node --check d75gateway/web/assets/operations.js
           node --check d75gateway/web/assets/favorites.js
@@ -84,9 +82,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
+          python scripts/release_notes.py "release-notes.md"
           if gh release view "$GITHUB_REF_NAME" --json isDraft > release-state.json 2>/dev/null; then
             python -c 'import json; assert json.load(open("release-state.json"))["isDraft"], "Refusing to overwrite a published release"'
             gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file release-notes.md
           else
-            gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --draft --title "D75Gateway $GITHUB_REF_NAME" --notes-file docs/release-notes-v0.8.5.md
+            gh release create "$GITHUB_REF_NAME" release-assets/* --verify-tag --draft --title "D75Gateway $GITHUB_REF_NAME" --notes-file release-notes.md
           fi
