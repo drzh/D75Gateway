@@ -13,15 +13,57 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.10.2'
+          cache-provider: basic
       - name: SDK platform
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "Android SDK root: $sdk_root"
+          if [[ ! -d "$sdk_root" ]]; then
+            echo "::error::Android SDK directory not found: $sdk_root"
+            exit 1
+          fi
+          export ANDROID_HOME="$sdk_root" ANDROID_SDK_ROOT="$sdk_root"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$sdk_root" "$sdk_root" >> "$GITHUB_ENV"
+          # Hosted runners normally ship the required SDK packages already.
+          if [[ -f "$sdk_root/platforms/android-35/android.jar" && -x "$sdk_root/build-tools/35.0.0/aapt2" ]]; then
+            echo "Android platform 35 and build-tools 35.0.0 already installed."
+          else
+            sdkmanager_bin="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$sdkmanager_bin" ]]; then
+              sdkmanager_bin=""
+              for candidate in "$sdk_root"/cmdline-tools/*/bin/sdkmanager; do
+                if [[ -x "$candidate" ]]; then
+                  sdkmanager_bin="$candidate"
+                  break
+                fi
+              done
+            fi
+            if [[ ! -x "$sdkmanager_bin" ]]; then
+              sdkmanager_bin="$(command -v sdkmanager || true)"
+            fi
+            if [[ ! -x "$sdkmanager_bin" ]]; then
+              echo "::error::Android sdkmanager not found under $sdk_root/cmdline-tools or on PATH."
+              exit 1
+            fi
+            echo "Using sdkmanager: $sdkmanager_bin"
+            "$sdkmanager_bin" --sdk_root="$sdk_root" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+          test -f "$sdk_root/platforms/android-35/android.jar"
+          test -x "$sdk_root/build-tools/35.0.0/aapt2"
+      - name: Build tool diagnostics
+        run: |
+          java -version
+          python3.13 --version
+          gradle --version
       - name: Shared regression
         run: python -m tests.run_offline
       - name: Build debug-signed ARM64 preview
