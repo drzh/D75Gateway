@@ -2,9 +2,9 @@
 
 # D75Gateway
 
-**版本 0.8.7** · Windows（原生预览）、Linux、Raspberry Pi / Pi-Star、WSL2 · [GitHub](https://github.com/drzh/D75Gateway)
+**版本 0.8.8** · Windows（原生预览）、Linux、Raspberry Pi / Pi-Star、WSL2 · [GitHub](https://github.com/drzh/D75Gateway)
 
-D75Gateway 是为 Kenwood TH-D75 开发的轻量级 D-STAR 蓝牙网关。Linux 使用 Python 3.7+ 与支持 Classic RFCOMM 的蓝牙控制器，核心仅依赖 Python 标准库。原生 Windows x64 版本使用 CPython Winsock 蓝牙接口，用户无需安装 Python 或 WSL。维护者已确认 v0.8.5 实测通过；v0.8.7 仍需 Windows 构建及实体通联回归。Android Preview 已提供源码与 CI 构建方案，尚未验证 APK 或 TH-D75 数据通道；macOS 暂不支持。
+D75Gateway 是为 Kenwood TH-D75 开发的轻量级 D-STAR 蓝牙网关。Linux 使用 Python 3.7+ 与支持 Classic RFCOMM 的蓝牙控制器，核心仅依赖 Python 标准库。原生 Windows x64 版本使用 CPython Winsock 蓝牙接口，用户无需安装 Python 或 WSL。维护者已报告 v0.8.7（含 Android 热修复）全部测试通过；v0.8.8 的 Windows 构建和 Android Beta 后台/文件操作需重新验收。macOS 暂不支持。
 
 ## 主要功能
 
@@ -15,6 +15,13 @@ D75Gateway 是为 Kenwood TH-D75 开发的轻量级 D-STAR 蓝牙网关。Linux 
 - 本地 SQLite 通联流及连接历史、Last Heard、1/7/30 天统计、CSV/JSON 与 RX ADIF 导出（接收观察，不等于双向 QSO）。
 - 自带美式/英式英文和普通话男女声四套 AMBE 语音及初始 Hosts；后台 HTTPS 刷新、用户覆盖和导入导出。
 - Windows 独立 GUI/CLI、托盘、可选登录启动、私有配置、日志、系统监控与脱敏诊断导出。
+
+## 0.8.8 更新
+
+- 任务栏固定摘要，独立任务详情；实时通联和错误信息预留固定字段，主要模块不随状态跳动。
+- Android Beta 将网关生命周期迁至前台服务，支持锁屏、切换 App 后继续运行的设计，通知栏停止及重新打开面板。
+- Android 系统文件选择器支持 JSON 导入及导出；合并两项 Android 热修复。
+- 详见 [发布说明](docs/release-notes-v0.8.8.md) 和 [Android Beta](docs/android.md)。原生 APK 与锁屏实测待验证。
 
 ## 0.8.7 更新
 
@@ -110,6 +117,6 @@ node tests/diagnostics_ui.js
 python3 scripts/check_docs.py
 ```
 
-提交后确认 CI 通过，再推送与内部版本一致的 `v0.8.7` 标签。工作流构建 Windows 双 EXE、源码和 Wheel，创建待审核 Draft Release，不覆盖已发布版本。中英文文档需同步维护，代码标识符、协议和命令参数保持英文。
+提交后确认 CI 通过，再推送与内部版本一致的 `v0.8.8` 标签。工作流构建 Windows 双 EXE、源码和 Wheel，创建待审核 Draft Release，不覆盖已发布版本。中英文文档需同步维护，代码标识符、协议和命令参数保持英文。
 
 仓库不应包含私有蓝牙抓包、呼号/MAC、令牌、用户历史或可变运行数据。维护者提供的默认语音/Hosts 为显式打包例外，公开分发授权尚未独立核实。项目尚未选定统一许可证；公开访问本身不等同于开源许可。发布前确认第三方权利与实际 Windows/电台测试结果。

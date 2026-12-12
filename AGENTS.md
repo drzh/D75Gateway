@@ -14,5 +14,5 @@
 - 历史仅本地元数据，不含音频/慢数据；ADIF RX 为观察而非 QSO。诊断 JSON 明确白名单，无私有日志或自动上传。
 - 保留收藏顺序、并发比较保护；自动排序只改变显示。共享可编辑下拉框仅填充字段，仍需 Link/Add/Save；候选项不是在线证明。保持 CSP、鉴权、文本渲染和紧凑响应式布局。
 - 中英文文档同步更新，中文默认、双向链接。语言独立于电台/播报，迁移有效旧值，写入失败要报告，禁止旧轮询覆盖新语言。
-- Android 依赖隔离于共享核心。传输接口负责独占、关闭、有界 I/O 与就绪检测；不假定原生句柄可 select。Android Preview 使用公开 SPP UUID 候选及有界 native bridge；尚未完成真实 APK/电台验收，不宣称实际 Android 可用。前台退出停止，不以模拟测试代替硬件。
+- Android 依赖隔离于共享核心。传输接口负责独占、关闭、有界 I/O 与就绪检测；不假定原生句柄可 select。Android Preview 使用公开 SPP UUID 候选及有界 native bridge；尚未完成真实 APK/电台验收，不宣称实际 Android 可用。Android Beta Service 独立持有网关；退出 Activity 不停止，显式 Stop 后释放蓝牙及唤醒锁，禁止开机/进程自动重启电台。不以模拟测试代替硬件。
 - 更新聚焦模块和回归；运行 `python3 -m tests.run_offline`、对应 JS、文档检查，实际 Windows/电台验证另行进行。合成数据不证明真实声音质量。Draft Release 需审查第三方授权，不覆盖已发布版本。

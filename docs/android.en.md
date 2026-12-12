@@ -1,34 +1,37 @@
 [简体中文](android.md) | **English**
 
-# Android Preview and roadmap
+# Android Beta and roadmap
 
-v0.8.7 includes Android Preview **source and a build workflow**. The development environment has not built or installed the APK and has not validated physical Android / TH-D75 communication. The target is Android 10+ (API 29), ARM64, without root, Termux, BlueDV or external Python. Application ID: `org.d75gateway.preview`.
+v0.8.8 retains Android 10+ (API 29), ARM64, Kotlin/Chaquopy, Python 3.13, and application ID `org.d75gateway.preview`. The maintainer reports all v0.8.7 tests passed with both Android hotfixes. This release adds native service and document picker source; no local Android SDK is available, so the v0.8.8 APK, locked-screen operation and native file handling are not yet validated.
 
 ## Build and install
 
-1. After pushing the source, open [GitHub Actions](https://github.com/drzh/D75Gateway/actions), select **Android Preview APK → Run workflow**; the `v0.8.7` tag also triggers the build. On success download and unpack the `D75Gateway-Android-arm64-preview` artifact. Experimental APKs are not automatically uploaded to Release.
-2. Alternatively install JDK 17, Gradle 8.10.2, Android SDK platform 35 / build-tools 35.0.0 and Python 3.13 on Linux, then run `bash scripts/build_android.sh`. The project uses AGP 8.8.2, Kotlin 2.0.21 and Chaquopy 17.2.0 (embedded Python 3.13). Output: `dist/D75Gateway-Android-arm64-preview.apk`.
-3. Debug signing is for testing only. Install only from a trusted build. Debug keys may differ between CI runners and prevent in-place upgrades; uninstalling deletes app-private data. Stable release signing remains future work. Never commit keys.
+1. Push the source and open [GitHub Actions](https://github.com/drzh/D75Gateway/actions). Run **Android Preview APK → Run workflow → main**, or push `v0.8.8`. Download `D75Gateway-Android-arm64-preview` after success (workflow and artifact names retained). APKs are not automatically attached to public Releases.
+2. Alternatively install JDK 17, Gradle 8.10.2, Android SDK platform 35/build-tools 35.0.0 and Python 3.13 on Linux; run `bash scripts/build_android.sh`. AGP 8.8.2, Kotlin 2.0.21 and Chaquopy 17.2.0 remain unchanged. Output: `dist/D75Gateway-Android-arm64-preview.apk`.
+3. Debug signing is for testing only. Different keys can prevent in-place upgrades. Export important data before uninstalling; uninstall deletes app-private data. Stable signing remains future work; never commit keys.
 
-## First physical checks
+## Operation and background service
 
-- Pair TH-D75 in Android Bluetooth settings and select Bluetooth Reflector Terminal Mode / DV Gateway on the radio. Disconnect other gateways from the radio.
-- Open Preview, press Open dashboard and grant Nearby devices permission if prompted. Keep the app visible: locking the screen, leaving the app or switching to another app requests stop. Reopening requires manual startup. This version does not have a Foreground Service or guaranteed background operation.
-- In the Web setup enter an authorized callsign and select the paired radio or enter its MAC. Leave startup reflector empty and TX disabled. Save and explicitly Start. Check Bluetooth status, then test local Echo from the radio, then receive via REF/XRF/DCS/XLX. Enable network TX only when authorized. Test two-way audio, disconnects, reconnection, exit and 20 ms pacing.
-- Public SPP UUID `00001101-0000-1000-8000-00805F9B34FB` is a **candidate** data service, not verified to map to TH-D75 RFCOMM channel 2. If it fails, report the app log and radio settings. No hidden fixed-channel fallback. Bluetooth connection alone does not establish the gateway protocol works.
+- Pair the TH-D75 in system settings and select Bluetooth Reflector Terminal Mode / DV Gateway. Disconnect other gateways. Open the dashboard in the app and grant Nearby devices permission. On Android 13+, allow notifications if you want notification Open/Stop actions.
+- The visible Activity explicitly starts a connectedDevice foreground service. The service owns one shared management application and loopback listener. Enter an authorized callsign and select the paired device, with TX off initially. Save, then explicitly start the radio worker in the dashboard. There is no automatic radio start after reboot or OS process death.
+- Screen locking, switching apps, document pickers and Activity recreation do not request service stop. Reopen from the notification or app. Web Stop stops the radio worker only; native Stop service or notification Stop shuts down management, Bluetooth and the CPU wake lock. A partial wake lock is held while the service is active and can increase battery use. It does not defeat Doze, OEM battery management or network restrictions. OS force-stop may terminate communication.
+- Reopening issues a fresh single-use ticket; old tickets cannot be reused. Only the ephemeral `127.0.0.1` origin is permitted, with no remote listener. Private `files/gateway/` retains existing data formats.
+
+## File operations
+
+JSON import on Settings, Favorites and Hosts uses the system document picker; existing size and schema validation remain, and imported station settings disable TX. Export config, favorites, Hosts, diagnostics or CSV/JSON/ADIF history through the system save dialog. No automatic upload. Allowlisted filenames and a 4 MiB per-export limit; narrow history filters for larger data. Cancellation does not write data; errors are reported. No broad storage permission or arbitrary path interface. Native file picker behavior needs device acceptance.
 
 ## Implementation and limits
 
-`AndroidRadioTransport` reuses the shared runner and protocol implementations. Kotlin `RadioBridge` uses public BluetoothSocket. Python polls connection for at most ten seconds; native reads run in a worker, with a bounded 32×4096-byte queue which disconnects on overflow, bounded 500 ms writes and cancellable close. Python polls the opaque stream and separately checks UDP readiness. Real timing, throughput and battery consumption remain unmeasured. Synthetic native-interface regression exercises partial reads, cancellation, EOF, write errors, shared Echo, start/stop and loopback authentication; this is not physical Bluetooth validation.
+Keep AndroidRadioTransport, public BluetoothSocket SPP UUID `00001101-0000-1000-8000-00805F9B34FB`, bounded 32×4096-byte queue, 10-second connection polling, 500 ms write timeout and the shared 20 ms voice pacing. Preserve the v0.8.7 resource hard-link fallback and Android CI SDK discovery hotfix. Broader SPP hardware compatibility remains unverified.
 
-The foreground WebView is restricted to its ephemeral `127.0.0.1` HTTP origin, authenticated using a one-use ticket and bearer token. No JS native interface or remote listener. Data in app-private `files/gateway/` uses the existing language, favorites, Hosts and history formats. TX is opt-in; no phone microphone or additional AMBE codec. WebView file upload/download, complete Android lifecycle, network transitions and battery behavior remain unvalidated. Keep the screen on for initial testing.
+`GatewayService` owns the management lifetime. `MainActivity` binds and polls visible service state without stopping it on Activity exit. `DashboardSession` invalidates its ticket handle before the listener closes. Export uses a WebMessagePort addressed to the exact local origin; no global JavaScript native interface. Android SDK/Gradle compilation, notification permission, Doze, locking and document picker checks require the physical [test plan](testing.en.md).
 
 | Version | Acceptance target |
 |---|---|
-| v0.8.6 | Transport seam, bilingual documentation and persistent language |
-| v0.8.7 Preview | Source, standalone APK build and real Bluetooth/Echo/reflector validation |
-| v0.8.8 Beta | Full WebView/config/file operations, connectedDevice foreground service, locked-screen tests |
-| v0.8.9 RC | Network handover, reconnect, battery/stability and stable signing |
+| v0.8.7 Preview | Maintainer reports tests passed |
+| v0.8.8 Beta | Stable layout, connectedDevice service and file operations; new APK and locked-screen acceptance |
+| v0.8.9 RC | Network handover, reconnect, battery/long-running stability and stable signing |
 | v0.9.0 | Formal Windows/Linux/Android support after hardware acceptance; Linux installer/systemd |
 
-References: [Chaquopy Gradle documentation](https://chaquo.com/chaquopy/doc/current/android.html), [BluetoothSocket](https://developer.android.com/reference/android/bluetooth/BluetoothSocket), [foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types). Review [licensing notices](../NOTICE.en.md) before distribution.
+References: [Chaquopy](https://chaquo.com/chaquopy/doc/current/android.html), [Android foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types). Review [licensing notices](../NOTICE.en.md) before distribution.

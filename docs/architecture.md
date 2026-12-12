@@ -70,3 +70,7 @@ v0.8.3 `TaskBook` 按 ID 追踪真实结果；连接需 ACK、播报需本地帧
 ## v0.8.7 实时通联与 Android Preview
 
 `RefSession` 在接受 RX Header/启用网络 TX 时记录有界流元数据；随实际帧计数更新，结束时清除。`WebControl.publish` 生成独立快照，HTTP/JS 不接触实时 socket，也不依赖 SQLite。Android `android_transport.AndroidRadioTransport` 用不含 Java 导入的桥接接口实现 `RadioTransport`；Kotlin 管理阻塞 RFCOMM 读取、有界队列、500 ms 写超时、关闭。`android_preview.run` 在前台 Activity 的工作线程运行共享管理应用。见 [Android](android.md)。
+
+## v0.8.8
+
+Android `GatewayService`（connectedDevice、显式启动、START_NOT_STICKY）拥有 Python 管理应用及 partial wake lock；`MainActivity` 仅持有 WebView 和绑定引用。`DashboardSession` 每次打开签发一次性票据，停止前失效。`DashboardFiles` 通过精确回环 origin 的 WebMessagePort 和系统文档选择器导出预定义文件；文件操作不进入电台工作线程。共享 Web UI 保留任务摘要与固定实时字段，详情独立滚动。

@@ -2,9 +2,9 @@
 
 # Native Windows preview (Windows 10/11, x64)
 
-D75Gateway 0.8.7 retains the experimental native Windows backend and a build recipe for a portable `D75Gateway.exe`. It uses the Windows Bluetooth Classic stack through CPython's Winsock RFCOMM support. WSL, usbipd-win, BlueZ, a virtual COM port, PyBluez and an installed Python interpreter are not required by the packaged executable. The build itself uses Python 3.12 and PyInstaller on a Windows build machine.
+D75Gateway 0.8.8 retains the experimental native Windows backend and a build recipe for a portable `D75Gateway.exe`. It uses the Windows Bluetooth Classic stack through CPython's Winsock RFCOMM support. WSL, usbipd-win, BlueZ, a virtual COM port, PyBluez and an installed Python interpreter are not required by the packaged executable. The build itself uses Python 3.12 and PyInstaller on a Windows build machine.
 
-**Status:** The maintainer reports that the 0.8.1 native connection and timing hotfix passed physical tests. The maintainer reports that v0.8.5 passed hardware testing. The v0.8.7 executable and hardware must be checked separately. The Windows build recipe and hardware compatibility are not certified until the Windows CI job and physical TH-D75 tests pass. Windows ARM64, BLE-only adapters and macOS are not covered.
+**Status:** The maintainer reports that the 0.8.1 native connection and timing hotfix passed physical tests. The maintainer reports that v0.8.5 passed hardware testing. The v0.8.8 executable and hardware must be checked separately. The Windows build recipe and hardware compatibility are not certified until the Windows CI job and physical TH-D75 tests pass. Windows ARM64, BLE-only adapters and macOS are not covered.
 
 ## Obtain the executable
 

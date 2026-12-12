@@ -129,3 +129,7 @@ The HTTP server inlines `i18n.js` before the views. `favorites.js` controls the 
 ## v0.8.7 live stream and Android Preview
 
 `RefSession` owns bounded header metadata and accepted/sent frame counts; stream termination clears it. `WebControl.publish` copies the current snapshot independently of SQLite. `AndroidRadioTransport` uses an opaque native bridge without Java imports; Kotlin owns RFCOMM blocking reads, a bounded queue, a 500 ms write deadline and close. `android_preview.run` runs the shared managed application on the foreground Activity's worker. See [Android](android.en.md).
+
+## v0.8.8
+
+Android GatewayService (connectedDevice, explicit start, START_NOT_STICKY) owns the Python management application and partial wake lock. MainActivity owns the WebView and binding only. DashboardSession issues fresh single-use tickets and invalidates before shutdown. DashboardFiles uses an exact-loopback-origin WebMessagePort and system document picker for allowlisted exports, outside the radio worker. The shared UI reserves a persistent task summary and stable live fields with separate detail views.

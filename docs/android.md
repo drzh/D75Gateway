@@ -1,34 +1,37 @@
 **简体中文** | [English](android.en.md)
 
-# Android Preview 与后续路线
+# Android Beta 与后续路线
 
-v0.8.7 提供 Android Preview **源码与构建流程**。当前开发环境未构建 APK、未安装运行，也没有真实 Android / TH-D75 通联验证。目标 Android 10+（API 29）ARM64；无需 Root、Termux、BlueDV 或外部 Python。应用 ID `org.d75gateway.preview`。
+v0.8.8 延续 Android 10+（API 29）ARM64、Kotlin/Chaquopy、Python 3.13、应用 ID `org.d75gateway.preview`。维护者已报告 v0.8.7（含两项 Android hotfix）全部测试通过；本版新增原生 Service 和文件选择器源码，开发环境没有 Android SDK，尚未构建 v0.8.8 APK 或验证锁屏、文件选择等实体行为。
 
 ## 构建与安装
 
-1. 推送源码后打开 [GitHub Actions](https://github.com/drzh/D75Gateway/actions)，选择 **Android Preview APK → Run workflow**，也可通过 `v0.8.7` tag 触发。构建成功后下载 `D75Gateway-Android-arm64-preview` artifact，解压取得 APK。默认不将实验 APK 自动上传 Release。
-2. 或在 Linux 构建机安装 JDK 17、Gradle 8.10.2、Android SDK platform 35 / build-tools 35.0.0、Python 3.13，然后执行 `bash scripts/build_android.sh`。使用 AGP 8.8.2、Kotlin 2.0.21、Chaquopy 17.2.0（嵌入 Python 3.13）。输出 `dist/D75Gateway-Android-arm64-preview.apk`。
-3. 仅测试用 debug 签名；从可信构建获取 APK。不同 CI 构建机的 debug 签名可能不同，导致无法覆盖安装；备份收藏、配置后再处理，卸载会删除私有数据。固定正式签名后续实现，禁止提交密钥。
+1. 推送源码后进入 [GitHub Actions](https://github.com/drzh/D75Gateway/actions)，选择 **Android Preview APK → Run workflow → main**，也可通过 `v0.8.8` tag 触发。成功后下载 `D75Gateway-Android-arm64-preview`，解压取得 APK（沿用原 workflow/artifact 名称）。APK 不自动上传公开 Release。
+2. Linux 构建机安装 JDK 17、Gradle 8.10.2、Android SDK platform 35/build-tools 35.0.0、Python 3.13。运行 `bash scripts/build_android.sh`；AGP 8.8.2、Kotlin 2.0.21、Chaquopy 17.2.0 不变。输出 `dist/D75Gateway-Android-arm64-preview.apk`。
+3. debug 签名仅用于测试，签名不同可能无法覆盖安装。先导出重要数据；卸载会删除私有目录。正式稳定签名后续实现，不提交密钥。
 
-## 首次实体测试
+## 使用与后台运行
 
-- 在 Android 系统蓝牙设置中配对 TH-D75，电台设为蓝牙 Reflector Terminal Mode / DV Gateway。断开其他网关对电台的连接。
-- 打开 Preview，点击“打开控制面板”，按需授权附近设备权限。保持 App 可见；锁屏、回到桌面或切换到其他 App 会请求停止，重新打开后需手动启动。此版本不是 Foreground Service，不保证后台运行。
-- 首次 Web 配置：输入合法呼号、选择配对设备/填写 MAC，初始反射器留空，保持 TX 关闭。保存后手动 Start。确认蓝牙状态，先通过电台 Echo 指令测试本地回放，然后逐项验证 REF/XRF/DCS/XLX 接收；仅在授权时启用网络 TX，验证双向语音、连接丢失、重复连接、退出和 20 ms 节奏。
-- SPP UUID `00001101-0000-1000-8000-00805F9B34FB` 是**候选数据通道**，并未证明它对应 TH-D75 的 RFCOMM channel 2；如失败，报告应用日志及电台设置，不使用隐藏固定 channel API。蓝牙连上也不等于网关协议已工作。
+- 系统蓝牙配对 TH-D75，电台进入 Bluetooth Reflector Terminal Mode / DV Gateway，断开其他网关。启动 App，点击打开控制面板，授予附近设备权限。Android 13+ 可授权通知以访问打开面板/停止服务操作。
+- App 从可见 Activity 启动 `connectedDevice` 前台服务，服务持有唯一的共享管理进程及回环监听。填写合法呼号、选择已配对设备、先保持 TX 关闭。保存后在网页显式启动网关。没有开机自启或进程被杀后的自动重启。
+- 锁屏、切换其他 App、文件选择器和 Activity 重建不主动停止服务。通知栏可重新打开面板，或执行“停止”；网页 Stop 只停止电台工作线程，App 的“退出服务”才关闭管理服务、蓝牙和 CPU 唤醒锁。服务活动期间保持 partial wake lock，可能增加电池消耗；不绕过 Doze、厂商省电/网络限制。系统强行停止 App 仍可终止通联。
+- 重开面板使用新的一次性票据，旧票据不能重复使用；只有 `127.0.0.1` 随机端口允许网页请求，无公开监听。私有 `files/gateway/` 保留兼容配置格式。
+
+## 文件操作
+
+从设置、收藏、Hosts 页面导入 JSON 时，Android 调用系统文档选择器，仍执行原有 JSON 大小和格式验证。配置导入保持 TX 禁用。导出配置、收藏、Hosts、诊断、CSV/JSON/ADIF 历史时，选择保存位置；不自动上传文件。导出限预定义文件名及单次 4 MiB，历史过大时缩小筛选范围。取消不写数据；失败显示提示。不需要广泛存储权限，不提供任意路径读写接口。文件选择器原生行为需实机验收。
 
 ## 实现及限制
 
-`AndroidRadioTransport` 复用共享 runner 和现有协议，Kotlin `RadioBridge` 调用公开 BluetoothSocket，连接轮询最多 10 秒，阻塞读放在原生线程，32×4096 字节上限队列溢出断开，写等待最多 500 ms，关闭取消 I/O。Python 对不具备 fileno 的原生对象轮询，独立检查 UDP 就绪。实际端到端时延、吞吐和电池消耗尚待测量。模拟原生接口的离线测试验证了分段读取、连接取消、EOF、写异常、共享 Echo、启动/停止及回环鉴权，不代表实际蓝牙已通过。
+`AndroidRadioTransport`、公开 BluetoothSocket SPP UUID `00001101-0000-1000-8000-00805F9B34FB`、有界队列（32×4096 字节）、10 秒连接轮询、500 ms 写超时、20 ms 语音节奏不变。保留 v0.8.7 的硬链接权限回退及 CI SDK 查找修复。SPP 的广泛机型兼容性仍需验证。
 
-前台 WebView 仅允许随机端口的 `127.0.0.1` HTTP 源，通过一次性票据获取 bearer token，无 JS 原生接口、无远程监听。应用数据保存在私有 `files/gateway/` 中；语言、收藏、Hosts、历史复用桌面格式。保持 TX 明确授权；无手机麦克风/额外 AMBE 声码器。WebView 文件上传/下载、完整 Android 生命周期、多网络切换与省电策略未验收。首次测试建议保持屏幕点亮。
+`GatewayService` 独占管理应用的生命周期。`MainActivity` 绑定服务，仅在可见时轮询服务状态；关闭界面不等于停止。新的 `DashboardSession` 在服务退出前失效。导出使用定向于当前回环 origin 的 WebMessagePort；不注册全局 JavaScript 原生接口。Android SDK/Gradle 构建、通知权限、Doze、锁屏及系统文件选择器须按 [测试](testing.md) 完成真机验收。
 
 | 版本 | 验收目标 |
 |---|---|
-| v0.8.6 | 传输接口、双语和语言持久化 |
-| v0.8.7 Preview | 本版源码、独立 APK 构建与真实蓝牙/Echo/反射器验证 |
-| v0.8.8 Beta | 完善 WebView/配置/文件操作、connectedDevice 前台服务、锁屏测试 |
-| v0.8.9 RC | 网络切换、自动重连、耗电、长期稳定性与固定签名 |
-| v0.9.0 | Windows/Linux/Android 正式支持（须通过硬件验收）、Linux 安装器/systemd |
+| v0.8.7 Preview | 维护者已报告通过测试 |
+| v0.8.8 Beta | 稳定布局、connectedDevice 服务与文件操作；新 APK 及锁屏验收 |
+| v0.8.9 RC | 网络切换、自动重连、电池与长期稳定性、固定签名 |
+| v0.9.0 | 硬件验收后 Windows/Linux/Android 正式支持、Linux 安装器/systemd |
 
-参考 [Chaquopy Gradle 文档](https://chaquo.com/chaquopy/doc/current/android.html)、[BluetoothSocket](https://developer.android.com/reference/android/bluetooth/BluetoothSocket)、[前台服务类型](https://developer.android.com/develop/background-work/services/fgs/service-types)。发布前审查 [授权声明](../NOTICE.md)。
+参考 [Chaquopy](https://chaquo.com/chaquopy/doc/current/android.html)、[Android 前台服务类型](https://developer.android.com/develop/background-work/services/fgs/service-types)。发布前审查 [授权声明](../NOTICE.md)。

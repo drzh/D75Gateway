@@ -2,11 +2,11 @@
 
 # D75Gateway
 
-**Version 0.8.7** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
+**Version 0.8.8** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
 
 A lightweight D-STAR Bluetooth gateway for the Kenwood TH-D75. It runs on Linux with Python 3.7+ and a Bluetooth controller supporting classic RFCOMM. The core gateway uses only the Python standard library.
 
-D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; The maintainer reports successful native RFCOMM and uninterrupted receive audio with the 0.8.1 timing hotfix. The maintainer reports that v0.8.5 passed hardware testing; v0.8.7 still requires its own native build and radio validation. macOS is not supported.
+D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; The maintainer reports successful native RFCOMM and uninterrupted receive audio with the 0.8.1 timing hotfix. The maintainer reports that v0.8.7 with its Android hotfixes passed all tests. The v0.8.8 native packages and Android Beta background/file behavior require fresh validation. macOS is not supported.
 
 ## Features
 
@@ -172,6 +172,12 @@ See [dashboard guide](docs/dashboard.en.md) and [v0.8.4 release notes](docs/rele
 - System provides browser-local recent buffer/jitter charts, passive Bluetooth guidance and an allowlisted diagnostic JSON export. No credentials, callsigns, addresses, free-form logs or history records are exported. No external telemetry or new runtime dependencies.
 
 See [dashboard guide](docs/dashboard.en.md), [monitoring](docs/monitoring.en.md) and [v0.8.5 release notes](docs/release-notes-v0.8.5.en.md).
+
+## Version 0.8.8 highlights
+
+- Stable task toolbar, overlay details, fixed live-station geometry and reserved status/error lines prevent ordinary polling from shifting the Overview controls.
+- Android Beta moves ownership to a connectedDevice foreground service, with notification actions and fresh view tickets, and introduces system document picker import/export. Background operation remains a physical acceptance target.
+- Both Android hotfixes are included. See [v0.8.8 release notes](docs/release-notes-v0.8.8.en.md) and [Android Beta](docs/android.en.md).
 
 ## Version 0.8.7 highlights
 

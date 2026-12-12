@@ -22,3 +22,9 @@ Object.assign(words.zh_CN,{accessToken:'访问令牌',languageSaved:'语言设�
 
 Object.assign(words.zh_CN,{nowTalking:'实时通联',talkSource:'当前讲话者',talkDestination:'目标呼号',talkDuration:'持续时间',talkStarted:'开始时间',talkLast:'上次接收',talkStale:'状态不可用',talkLocal:'本地操作'});
 Object.assign(words.en_US,{nowTalking:'Now Talking',talkSource:'Current speaker',talkDestination:'Destination',talkDuration:'Duration',talkStarted:'Started',talkLast:'Last heard',talkStale:'Status unavailable',talkLocal:'Local activity'});
+
+Object.assign(words.en_US,{showDetails:'Details',closeDetails:'Close',taskTitleShort:'Tasks',taskEmpty:'No pending or recent tasks',taskCount_queued:'Q',taskCount_running:'Run',taskCount_completed:'Done',taskCount_issues:'Issues',task_issues:'Failed, cancelled or timed out'});
+Object.assign(words.zh_CN,{showDetails:'详情',closeDetails:'关闭',taskTitleShort:'任务',taskEmpty:'没有排队或近期任务',taskCount_queued:'待',taskCount_running:'运行',taskCount_completed:'完成',taskCount_issues:'异常',task_issues:'失败、取消或超时'});
+
+Object.assign(words.en_US,{file_saved:'File saved',file_cancelled:'File selection cancelled',file_busy:'Finish the current file selection first',file_failed:'Could not save file',file_unavailable:'Android file service unavailable; reopen Dashboard',file_too_large:'Export exceeds 4 MiB; narrow the history filters'});
+Object.assign(words.zh_CN,{file_saved:'文件已保存',file_cancelled:'已取消文件选择',file_busy:'请先完成当前文件选择',file_failed:'文件保存失败',file_unavailable:'Android 文件服务不可用，请重新打开控制面板',file_too_large:'导出文件超过 4 MiB，请缩小历史记录筛选范围'});

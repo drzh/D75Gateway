@@ -33,7 +33,8 @@ class RadioBridge(context: Context) {
         val socket = device.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"))
         return NativeConnection(socket).also { active = it; it.start() }
     }
-    @Synchronized fun stop() { stopping.set(true); active?.close() }
+    fun requestStop() { stopping.set(true) }
+    @Synchronized fun stop() { requestStop(); active?.close() }
     fun devicesJson(): String {
         val out = JSONArray()
         if (isReady()) adapter!!.bondedDevices.take(100).forEach {

@@ -10,8 +10,8 @@ android {
         applicationId = "org.d75gateway.preview"
         minSdk = 29
         targetSdk = 35
-        versionCode = 807
-        versionName = "0.8.7-preview"
+        versionCode = 808
+        versionName = "0.8.8-beta"
         ndk { abiFilters += "arm64-v8a" }
     }
     compileOptions {

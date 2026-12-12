@@ -39,3 +39,7 @@ Click **简体中文** or **English** in the header. The selected button is high
 ## Now Talking (v0.8.7)
 
 Overview displays the accepted network D-STAR header: MYCALL, MY2, YOUR, RPT1/RPT2, reflector and protocol, start time, elapsed time and voice-frame count (accepted RX frames excluding gap-fill, successfully submitted TX frames). The existing polling interval is about two seconds; short transmissions may only appear in Last Heard/history. The current card clears after RX playback drains, timeout, loss/unlink or worker stop, and reports unavailable after a status request fails. TX shows the local callsign; CQ is not a confirmed private QSO. Local Echo/announcements are not network transmissions. Last Heard is separate recent RX metadata and can include the current speaker. The card is independent of persistent history and makes no external callsign lookup.
+
+## Stable layout (v0.8.8)
+
+A single persistent task toolbar reports queued, running, completed and issue counts; open a separately scrollable overlay, close with Escape/outside click/Close. Full long errors and routing are accessible through Details. Live station identity, destination, start time, duration, frame count, routing and recent RX keep their slots when idle, stale or disconnected. State changes update content rather than repositioning unrelated panels. User changes to language, density, window size or lists can still reflow the page.

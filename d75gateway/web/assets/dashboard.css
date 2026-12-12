@@ -133,3 +133,41 @@ th {position:sticky;top:0;background:var(--card);z-index:1}
 .talk-grid #talkCall{display:inline;font-size:1.45rem} .talk-identity{min-width:0}
 .talk-mode[data-mode="rx"]{color:#83dfc2} .talk-mode[data-mode="tx"]{color:#ff9292}
 #talkRouting,#talkLast{display:block;margin-top:3px;overflow-wrap:anywhere}
+
+/* v0.8.8: data changes must not resize or reposition unrelated modules. */
+.task-panel{position:relative;margin:var(--gap) 0;z-index:4;min-width:0}
+#taskToggle{display:flex;align-items:center;gap:var(--gap);width:100%;height:max(36px,var(--control-min));background:var(--card);white-space:nowrap;text-align:left;overflow:hidden;font-weight:600}
+.task-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex:1;min-width:0;font-size:12px;font-variant-numeric:tabular-nums}
+.task-counts span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+#countQueued{color:var(--muted)}#countRunning{color:#f4cb84}#countCompleted{color:var(--accent)}#countIssues{color:#ffad9f}
+#taskPopup{position:absolute;right:0;top:calc(100% + 3px);width:min(100%,34rem);max-height:min(70vh,26rem);margin:0;box-shadow:0 10px 30px #0008;display:flex;flex-direction:column;z-index:30}
+#taskPopup .line{flex-wrap:nowrap;margin:0 0 4px}#taskPopup h2{margin:0}
+#taskRows{max-height:min(50vh,20rem);min-height:0;overflow:auto;overscroll-behavior:contain}
+.stable-notice{display:flex;align-items:center;gap:var(--gap);height:max(var(--control-min),30px);min-width:0;overflow:hidden}
+#messageBar{margin:0}#message,#managedError{display:block!important;min-width:0;flex:1;margin:0;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stable-notice button:disabled{visibility:hidden}.quiet-button{font-size:12px;flex:none}
+#fullDetails{width:min(34rem,calc(100% - 24px));max-height:80vh;overflow:auto;background:var(--card);color:inherit;border:1px solid var(--border);border-radius:8px;padding:var(--panel-pad)}
+#fullDetails::backdrop{background:#0008}#detailsText{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:var(--gap)}#fullDetails form{text-align:right}
+#lifecyclePanel>.line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--gap);margin:0}
+#managedState{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#page-dashboard{grid-template-columns:minmax(0,1fr);grid-template-areas:"talk" "tiles" "control" "favorites";align-items:start}
+#page-dashboard #nowTalking{grid-area:talk;margin:0;min-width:0}
+#page-dashboard>.tiles{grid-area:tiles;min-width:0}
+#page-dashboard #reflectorPanel{grid-area:control;min-width:0}
+#page-dashboard #favoritesPanel{grid-area:favorites;min-width:0}
+#nowTalking>.line{display:flex;flex-wrap:nowrap;gap:var(--gap);height:max(32px,var(--control-min));margin:0 0 4px}
+#nowTalking h2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#talkMode{min-width:0;max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.talk-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px var(--gap);grid-auto-rows:3.2rem;align-items:start}
+.talk-grid>div{min-width:0;overflow:hidden}
+.talk-grid small,.talk-grid strong,.talk-identity>div,#talkRouting,#talkLast{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.talk-grid strong,.talk-identity>div{height:1.9rem;line-height:1.9rem;font-variant-numeric:tabular-nums}
+.talk-grid #talkCall{font-size:1.35rem}#talkSuffix{font-size:12px}
+#talkRouting,#talkLast{height:1.4em;line-height:1.4;margin:3px 0 0}
+#page-dashboard .tile{min-width:0;min-height:calc(3.9rem + 2 * var(--panel-pad));font-variant-numeric:tabular-nums}
+#page-dashboard .tile>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;line-height:1.3}
+#pending,#meta{height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cpuChart{min-height:calc(120px + 1.4em)}#cpuChart small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:950px){#page-dashboard{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);grid-template-areas:"talk talk" "tiles tiles" "control favorites"}.talk-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:650px){#taskToggle{height:max(44px,var(--control-min))}.task-counts{font-size:11px}.talk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.talk-grid #talkCall{font-size:1.2rem}#nowTalking>.line{height:max(44px,var(--control-min))}#lifecyclePanel>.line{grid-template-columns:1fr 1fr}#managedState{grid-column:1/-1}#taskPopup{width:100%}}
+@media(pointer:coarse){#taskToggle,#nowTalking>.line,.stable-notice{height:max(44px,var(--control-min))}}

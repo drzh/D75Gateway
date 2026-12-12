@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 0.8.8 — Stable layout and Android Beta
+
+- Persistent task summary and independently scrollable overlay; reserve stable geometry for notices and live station fields across RX/TX/idle/disconnect, task completion and long errors. Full details remain accessible. Preserve responsive layout, language and density settings.
+- Android connectedDevice foreground service owns the gateway independently of the Activity/WebView. Background/locked-screen operation is the design target; notification opens the dashboard or stops the service. Release Bluetooth and the partial wake lock on shutdown; no automatic radio restart or TX authorization.
+- Use the Android system document picker for JSON imports and configuration, favorites, Hosts, history and diagnostics exports. Exact loopback message channel, allowlisted filenames and 4 MiB export limit.
+- Include both v0.8.7 Android hotfixes (SDK CI and denied hard links). Add service reattachment/one-use tickets and 16 Chromium layout combinations. Native Beta build, device background operation and file handling still require physical validation.
+
 ## 0.8.7 — Now Talking and Android Preview
 
 - Android resource bootstrap: fall back to exclusive file creation and copying when hard links are denied; preserve existing voice and Hosts files. Verify with simulated SELinux denial and managed startup/Echo regression.
