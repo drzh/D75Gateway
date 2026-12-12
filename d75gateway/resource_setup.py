@@ -1,5 +1,6 @@
 """Install, copy and validate runtime assets without network or service changes."""
 import argparse
+import errno
 import os
 from pathlib import Path
 import re
@@ -46,8 +47,42 @@ def check_resources(data_dir):
     return counts
 
 
+# Android SELinux denies hard links even in application-private storage.
+# Some other filesystems also do not implement hard links.
+_LINK_UNAVAILABLE = {errno.EACCES, errno.EPERM, errno.ENOSYS}
+_LINK_UNAVAILABLE.update(getattr(errno, name) for name in ('ENOTSUP', 'EOPNOTSUPP')
+                         if hasattr(errno, name))
+
+
+def _copy_exclusive(staged, target):
+    """Copy staged bytes into a new file; never truncate an existing file.
+
+    Used only when hard-link publication is unavailable. This fallback is
+    not atomic for readers; the managed application's launcher lock and
+    startup ordering keep it ahead of the radio worker and Web listener.
+    Remove our incomplete output on a handled write failure.
+    """
+    with staged.open('rb') as inp:
+        # Exclusive creation is essential: a separate exists() check followed
+        # by replace() would allow a concurrent import to be overwritten.
+        fd = os.open(str(target), os.O_WRONLY | os.O_CREAT | os.O_EXCL |
+                     getattr(os, 'O_BINARY', 0), 0o644)
+        try:
+            with os.fdopen(fd, 'wb') as out:
+                shutil.copyfileobj(inp, out)
+                out.flush()
+                os.fsync(out.fileno())
+        except BaseException:
+            target.unlink()
+            raise
+
+
 def _copy_new(source, target):
-    """Publish a complete file atomically without replacing existing data."""
+    """Install a staged file without replacing existing data.
+
+    Prefer atomic hard-link publication; use exclusive creation when the
+    platform denies or does not support hard links (including Android).
+    """
     target.parent.mkdir(parents=True, exist_ok=True)
     temp = None
     try:
@@ -59,7 +94,12 @@ def _copy_new(source, target):
             os.fsync(out.fileno())
         temp.chmod(0o644)
         try:
-            os.link(str(temp), str(target))
+            try:
+                os.link(str(temp), str(target))
+            except OSError as exc:
+                if exc.errno not in _LINK_UNAVAILABLE:
+                    raise
+                _copy_exclusive(temp, target)
         except FileExistsError:
             raise ValueError('Resource appeared during import: {}'.format(target))
     finally:

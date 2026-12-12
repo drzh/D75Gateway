@@ -1,5 +1,6 @@
 """Live station and opaque Android bridge regression (no Android hardware)."""
 import base64
+import errno
 import json
 import socket
 import tempfile
@@ -149,6 +150,13 @@ class AndroidTransportTests(unittest.TestCase):
         conn=Connection()
         with patch.object(conn,'writeChunk',side_effect=RuntimeError('native error')):
             with self.assertRaises(OSError): AndroidStream(conn).sendall(EOT)
+
+    def test_preview_bootstrap_without_hardlinks(self):
+        # Run the same managed HTTP/bootstrap/Echo path with Android's
+        # application-private filesystem restriction on link().
+        with patch('d75gateway.resource_setup.os.link',
+                   side_effect=PermissionError(errno.EACCES, 'hard link denied')):
+            self.test_preview_bootstrap_and_private_persistence()
 
     def test_preview_bootstrap_and_private_persistence(self):
         # Exercise the actual Python preview entry point over loopback.

@@ -1,5 +1,7 @@
 """Deployment assets and legacy service safety tests; no live services."""
 from contextlib import redirect_stdout
+import errno
+import os
 import io
 from pathlib import Path
 import subprocess
@@ -9,7 +11,8 @@ import unittest
 from unittest.mock import patch
 
 from d75gateway.hosts import load_multi_hosts
-from d75gateway.resource_setup import import_resources, check_resources, DEFAULT_DATA_DIR
+from d75gateway.resource_setup import (import_resources, check_resources, DEFAULT_DATA_DIR,
+                                      BUNDLED_DIR, seed_defaults, _copy_new)
 from d75gateway.runner import ensure_stopped
 from d75gateway.platform_io import IS_WINDOWS
 from tests.run_offline import write_synthetic_bank
@@ -76,6 +79,64 @@ class ResourcesTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             counts = import_resources(self.dest, [self.source], [self.source], [self.source])
         self.assertIn('audio/zh_CN_female', counts)
+
+    def test_android_hardlink_denied_seeds_all_bundled_resources(self):
+        # Model Android's SELinux link denial, not a radio or Android device.
+        for code in (errno.EACCES, errno.EPERM, errno.ENOSYS):
+            with self.subTest(errno=code):
+                root = self.root / str(code)
+                with patch('d75gateway.resource_setup.os.link',
+                           side_effect=OSError(code, 'hard links unavailable')):
+                    installed = seed_defaults(root)
+                    self.assertEqual(len(installed), 14)
+                    self.assertEqual(len(load_multi_hosts(root / 'hosts')), 3010)
+                    self.assertEqual(len(check_resources(root)), 7)
+                    self.assertEqual(seed_defaults(root), [])
+                    self.assertEqual(len(list(p for p in root.rglob('*') if p.is_file())), 14)
+                    for path in BUNDLED_DIR.rglob('*'):
+                        if path.is_file():
+                            rel = path.relative_to(BUNDLED_DIR)
+                            dest = (root / 'hosts' / '.upstream' / rel.name
+                                    if rel.parts[:2] == ('hosts', 'upstream') else root / rel)
+                            self.assertEqual(dest.read_bytes(), path.read_bytes())
+
+    def test_exclusive_fallback_never_overwrites_concurrent_file(self):
+        target = self.dest / 'audio' / 'en_US.ambe'
+        def denied_after_other_writer(*args):
+            target.write_bytes(b'operator data')
+            raise PermissionError(errno.EACCES, 'hard link denied')
+        with patch('d75gateway.resource_setup.os.link', side_effect=denied_after_other_writer):
+            with self.assertRaisesRegex(ValueError, 'Resource appeared'):
+                _copy_new(self.source / 'en_US.ambe', target)
+        self.assertEqual(target.read_bytes(), b'operator data')
+        self.assertEqual(list(target.parent.iterdir()), [target])
+
+    def test_exclusive_fallback_cleans_failed_write(self):
+        target = self.dest / 'audio' / 'en_US.ambe'
+        real_fsync = os.fsync
+        calls = []
+        def fail_second_fsync(fd):
+            calls.append(fd)
+            if len(calls) == 2:
+                raise OSError(errno.ENOSPC, 'simulated full storage')
+            return real_fsync(fd)
+        with patch('d75gateway.resource_setup.os.link', side_effect=PermissionError(errno.EACCES, 'denied')), \
+                patch('d75gateway.resource_setup.os.fsync', side_effect=fail_second_fsync):
+            with self.assertRaises(OSError) as error:
+                _copy_new(self.source / 'en_US.ambe', target)
+            self.assertEqual(error.exception.errno, errno.ENOSPC)
+        self.assertEqual(list(target.parent.iterdir()), [])
+        with patch('d75gateway.resource_setup.os.link', side_effect=PermissionError(errno.EACCES, 'denied')):
+            _copy_new(self.source / 'en_US.ambe', target)
+        self.assertEqual(target.read_bytes(), (self.source / 'en_US.ambe').read_bytes())
+
+    def test_unexpected_link_error_is_not_hidden(self):
+        target = self.dest / 'audio' / 'en_US.ambe'
+        with patch('d75gateway.resource_setup.os.link', side_effect=OSError(errno.EIO, 'I/O failure')):
+            with self.assertRaises(OSError) as error:
+                _copy_new(self.source / 'en_US.ambe', target)
+            self.assertEqual(error.exception.errno, errno.EIO)
+        self.assertEqual(list(target.parent.iterdir()), [])
 
     def test_cli_resolves_packaged_paths(self):
         self.do_import()
