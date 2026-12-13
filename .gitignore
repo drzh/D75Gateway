@@ -72,3 +72,7 @@ android/local.properties
 android/**/build/
 *.jks
 *.keystore
+
+# Locally licensed RX decoder and private demonstration captures
+android/app/src/main/jniLibs/
+captures/

@@ -2,11 +2,20 @@
 
 # D75Gateway
 
-**Version 0.8.8** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
+**Version 0.8.9** | Linux, Raspberry Pi, WSL2 and experimental native Windows | [Project repository](https://github.com/drzh/D75Gateway)
+
+## 0.8.9 — Offline demo and optional RX monitoring
+
+- Run `python -m d75gateway --demo` or `D75Gateway.exe --demo`. In-memory radio and reflector transports reuse session logic, tasks and the Dashboard. The demo uses loopback only and never opens Bluetooth or a live reflector.
+- Eleven scenarios, a stepped clock, authenticated v1 API, stable selectors and Playwright regression with optional silent WebM capture. See the [demo and monitoring guide](docs/demo.en.md).
+- Bilingual RX monitor with independent volume, off by default. Browsers use Web Audio and Android uses service-owned AudioTrack. Real speech requires a separately installed compatible decoder. The demo uses a test tone.
+- Android version code 809 retains the foreground service and adds route recovery, battery settings and optional stable signing. The maintainer verified Home-screen Bluetooth continuity on v0.8.8. See [Android](docs/android.en.md).
+
+[v0.8.9 release notes](docs/release-notes-v0.8.9.en.md)
 
 A lightweight D-STAR Bluetooth gateway for the Kenwood TH-D75. It runs on Linux with Python 3.7+ and a Bluetooth controller supporting classic RFCOMM. The core gateway uses only the Python standard library.
 
-D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; The maintainer reports successful native RFCOMM and uninterrupted receive audio with the 0.8.1 timing hotfix. The maintainer reports that v0.8.7 with its Android hotfixes passed all tests. The v0.8.8 native packages and Android Beta background/file behavior require fresh validation. macOS is not supported.
+D75Gateway supports Raspberry Pi / Pi-Star and Linux under Windows Subsystem for Linux (WSL2) with USB Bluetooth passthrough. The project owner reports that RC2 passed the existing hardware checks. The native Windows 10/11 x64 preview includes a self-contained executable build workflow; The maintainer reports successful native RFCOMM and uninterrupted receive audio with the 0.8.1 timing hotfix. The maintainer verified v0.8.8. The v0.8.9 development packages require fresh validation. macOS is unsupported.
 
 ## Features
 

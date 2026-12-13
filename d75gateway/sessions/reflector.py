@@ -107,6 +107,9 @@ class RefSession(Session):
                 self.last_report = 'notlinked'
 
     def end_network_rx(self, now=None, reason='interrupted'):
+        audio = getattr(getattr(self, 'web', None), 'audio', None)
+        if audio and self.rx_id is not None:
+            audio.flush()
         self.live_rx = None
         if self.history:
             self.history.end('RX', monotonic() if now is None else now, reason)
@@ -296,7 +299,11 @@ class RefSession(Session):
                     else:
                         self.rx_due = now + .01
                 elif self.rx_buf:
-                    self.send(self.rx_buf.popleft())
+                    packet = self.rx_buf.popleft()
+                    self.send(packet)
+                    audio = getattr(getattr(self, 'web', None), 'audio', None)
+                    if audio and audio.enabled:
+                        audio.offer(packet[3:12])
                     if self.metrics:
                         self.metrics.played_frame(now)
                     self.rx_due = next_voice_due(self.rx_due, now, VOICE_INTERVAL)

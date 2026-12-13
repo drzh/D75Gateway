@@ -2,9 +2,18 @@
 
 # D75Gateway
 
-**版本 0.8.8** · Windows（原生预览）、Linux、Raspberry Pi / Pi-Star、WSL2 · [GitHub](https://github.com/drzh/D75Gateway)
+**版本 0.8.9** · Windows（原生预览）、Linux、Raspberry Pi / Pi-Star、WSL2 · [GitHub](https://github.com/drzh/D75Gateway)
 
-D75Gateway 是为 Kenwood TH-D75 开发的轻量级 D-STAR 蓝牙网关。Linux 使用 Python 3.7+ 与支持 Classic RFCOMM 的蓝牙控制器，核心仅依赖 Python 标准库。原生 Windows x64 版本使用 CPython Winsock 蓝牙接口，用户无需安装 Python 或 WSL。维护者已报告 v0.8.7（含 Android 热修复）全部测试通过；v0.8.8 的 Windows 构建和 Android Beta 后台/文件操作需重新验收。macOS 暂不支持。
+## 0.8.9 — 离线演示与可选接收监听
+
+- 用 `python -m d75gateway --demo` 或 `D75Gateway.exe --demo` 演示网关。虚拟电台和反射器复用会话、任务及面板，数据只保存在内存。仅监听本机，不使用蓝牙、实际反射器或公网 TX。
+- 11 个演示场景、可步进的时钟、带鉴权的 v1 API、固定选择器与 Playwright 回归。可选录制无声 WebM。详见 [演示与监听指南](docs/demo.md)。
+- 常驻双语接收监听控件，默认关闭。浏览器使用 Web Audio，Android 使用服务内 AudioTrack。真实语音需要另装兼容的本地解码器，本包不含解码库。演示使用测试音。
+- Android 版本码 809。保留原前台服务，支持默认网络变化后按连接意图恢复、打开电池设置及可选固定签名。旧版返回桌面保持蓝牙已通过用户实测。详见 [Android](docs/android.md)。
+
+[v0.8.9 发布说明](docs/release-notes-v0.8.9.md)
+
+D75Gateway 是为 Kenwood TH-D75 开发的轻量级 D-STAR 蓝牙网关。Linux 使用 Python 3.7+ 与支持 Classic RFCOMM 的蓝牙控制器，核心仅依赖 Python 标准库。原生 Windows x64 版本使用 CPython Winsock 蓝牙接口，用户无需安装 Python 或 WSL。维护者实测通过 v0.8.8，本次 v0.8.9 开发包需重新验收。macOS 暂不支持。
 
 ## 主要功能
 
@@ -117,6 +126,6 @@ node tests/diagnostics_ui.js
 python3 scripts/check_docs.py
 ```
 
-提交后确认 CI 通过，再推送与内部版本一致的 `v0.8.8` 标签。工作流构建 Windows 双 EXE、源码和 Wheel，创建待审核 Draft Release，不覆盖已发布版本。中英文文档需同步维护，代码标识符、协议和命令参数保持英文。
+提交后确认 CI 通过，再推送与内部版本一致的 `v0.8.9` 标签。工作流构建 Windows 双 EXE、源码和 Wheel，创建待审核 Draft Release，不覆盖已发布版本。中英文文档需同步维护，代码标识符、协议和命令参数保持英文。
 
 仓库不应包含私有蓝牙抓包、呼号/MAC、令牌、用户历史或可变运行数据。维护者提供的默认语音/Hosts 为显式打包例外，公开分发授权尚未独立核实。项目尚未选定统一许可证；公开访问本身不等同于开源许可。发布前确认第三方权利与实际 Windows/电台测试结果。

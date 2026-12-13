@@ -55,6 +55,27 @@ class AndroidRadioTransport(RadioTransport):
     def __init__(self, bridge):
         self.bridge = bridge
         self.lock = threading.Lock()
+        self.next_check = 0
+        self.recover_at = None
+
+    def network_tick(self, session, now):
+        # Coalesce loss/availability callbacks, then reconnect only an active intent.
+        if now >= self.next_check:
+            self.next_check = now + .5
+            changed = getattr(self.bridge, 'networkChanged', None)
+            if changed and changed():
+                self.recover_at = now + 1
+        if self.recover_at is None or now < self.recover_at:
+            return
+        link, store = session.link, session.store
+        if not store.desired or store.refused or link.state in ('refused', 'idle') or link.target != store.desired:
+            self.recover_at = None
+            return
+        if session.receiving or session.tx_id is not None or session.rx_id is not None:
+            return
+        self.recover_at = None
+        link.fail('Android default network changed', now)
+        link.retry_at = now
 
     def validate(self):
         if not native_call(self.bridge.isReady):

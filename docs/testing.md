@@ -56,3 +56,7 @@ python3 -m tests.browser_v086 --browser /path/to/chromium
 - `python -m tests.browser_v088 --browser /path/to/chromium`：1366/1024/390/320 px、中英文、紧凑/舒适共16种组合；测量任务、Now Talking、状态卡、反射器、收藏及关键控件坐标，覆盖多任务、到期、RX/TX/IDLE、长错误、详情和导出消息约定（非 Android 原生测试）。
 - 实机：先构建 APK；授权附近设备及通知、配置并关闭 TX 开始。切换 App、锁屏 5/30/60 分钟后确认仍可接收及恢复面板；验证有授权的 TX、本地 Echo、锁屏时连续语音、蓝牙断线、通知 Stop、网页 Stop 与服务 Stop 的区别；检查重复启动、权限拒绝、系统强制停止及再次打开不自动 TX。
 - 测试配置、收藏、Hosts JSON 导入/导出及历史/诊断导出，确认文件选择器不停止网关，取消与超限正确，4 MiB 上限和 UTF-8 内容正确。记录电池耗电及厂商限制；不以模拟测试代替 APK 真机验收。
+
+## v0.8.9
+
+`python -m unittest tests.v089` · `python -m tests.browser_v089` · [演示与接收监听验收](demo.md)

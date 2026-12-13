@@ -10,9 +10,19 @@ android {
         applicationId = "org.d75gateway.preview"
         minSdk = 29
         targetSdk = 35
-        versionCode = 808
-        versionName = "0.8.8-beta"
+        versionCode = 809
+        versionName = "0.8.9-beta"
         ndk { abiFilters += "arm64-v8a" }
+    }
+    val keystore = System.getenv("D75_KEYSTORE")
+    if (!keystore.isNullOrBlank()) {
+        val stable = signingConfigs.create("stable") {
+            storeFile = file(keystore)
+            storePassword = requireNotNull(System.getenv("D75_STORE_PASSWORD"))
+            keyAlias = requireNotNull(System.getenv("D75_KEY_ALIAS"))
+            keyPassword = requireNotNull(System.getenv("D75_KEY_PASSWORD"))
+        }
+        buildTypes.getByName("release") { signingConfig = stable }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

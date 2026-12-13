@@ -47,6 +47,9 @@ def main():
     with standard_streams(directory):
         try:
             args = sys.argv[1:]
+            if "--demo" in args:
+                from d75gateway.demo import main as demo_main
+                return demo_main(args, window=True)
             if args not in ([], ['--setup'], ['--minimized'], ['--gui-check']):
                 alert('Use D75Gateway-CLI.exe for command-line operations.')
                 return 2

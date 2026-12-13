@@ -8,7 +8,8 @@ TERMINAL = ('completed', 'failed', 'cancelled', 'timeout')
 
 
 class TaskBook:
-    def __init__(self, limit=128):
+    def __init__(self, limit=128, clock=None):
+        self.clock = clock or (lambda: monotonic())
         self.lock = threading.RLock()
         self.rows = OrderedDict()
         self.limit = limit
@@ -24,7 +25,7 @@ class TaskBook:
                 del self.rows[old]
             key = uuid.uuid4().hex
             self.rows[key] = dict(id=key, action=action, target=target, state='queued',
-                                  detail='', deadline=monotonic()+queue_seconds)
+                                  detail='', deadline=self.clock()+queue_seconds)
             return key
 
     def set(self, key, state, detail='', seconds=None):
@@ -35,7 +36,7 @@ class TaskBook:
             if state == 'running' and row['state'] != 'queued':
                 return False
             row.update(state=state, detail=str(detail)[:500],
-                       deadline=monotonic()+seconds if seconds is not None else None)
+                       deadline=self.clock()+seconds if seconds is not None else None)
             return True
 
     def get(self, key):
@@ -50,7 +51,7 @@ class TaskBook:
 
     def expire(self):
         with self.lock:
-            now = monotonic()
+            now = self.clock()
             for row in self.rows.values():
                 if row['state'] not in TERMINAL and row['deadline'] is not None and now >= row['deadline']:
                     row.update(state='timeout', detail=('Command expired while queued' if row['state']=='queued' else

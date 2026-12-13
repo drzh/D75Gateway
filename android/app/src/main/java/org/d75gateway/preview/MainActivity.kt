@@ -61,6 +61,14 @@ class MainActivity : Activity() {
         startButton = Button(this).apply { text = "打开控制面板 / Open dashboard"; isEnabled = false; setOnClickListener { begin() } }
         stopButton = Button(this).apply { text = "退出服务 / Stop service"; isEnabled = false; setOnClickListener { stopGatewayService() } }
         buttons.addView(startButton, LinearLayout.LayoutParams(0, -2, 1f)); buttons.addView(stopButton, LinearLayout.LayoutParams(0, -2, 1f))
+        val battery = Button(this).apply {
+            text = "电池 / Battery"
+            setOnClickListener {
+                runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                    .onFailure { android.widget.Toast.makeText(this@MainActivity, "Settings unavailable", android.widget.Toast.LENGTH_SHORT).show() }
+            }
+        }
+        buttons.addView(battery, LinearLayout.LayoutParams(0, -2, 0.8f))
         web = WebView(this)
         transfers = DashboardFiles(this, web) { uri -> allowed(uri) && allowedPort > 0 }
         web.settings.apply {
@@ -72,7 +80,7 @@ class MainActivity : Activity() {
             allowContentAccess = true
             setSupportMultipleWindows(false)
             javaScriptCanOpenWindowsAutomatically = false
-            userAgentString += " D75GatewayAndroid/0.8.8"
+            userAgentString += " D75GatewayAndroid/0.8.9"
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, callback: android.webkit.ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean =

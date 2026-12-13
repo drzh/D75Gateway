@@ -178,7 +178,7 @@ class WebControl:
         with self.lock:
             data = dict(self.snapshot, logs=list(self.logs), heard=list(reversed(self.heard)), recent_links=list(self.recent))
         names = self.hosts.snapshot() if hasattr(self.hosts, 'snapshot') else self.hosts
-        return dict(data, callsign=self.callsign, settings=self.settings, settings_saved=self.saved,
+        return dict(data, audio=self.audio.status() if hasattr(self, 'audio') else None, callsign=self.callsign, settings=self.settings, settings_saved=self.saved,
                     effective_voice=self.voice()[0], available_voices=sorted(self.banks),
                     pending=self.commands.qsize(), version=__version__, tasks=self.tasks.snapshot(), task_epoch=self.tasks.epoch,
                     system=self.monitor.status() if self.monitor else {},

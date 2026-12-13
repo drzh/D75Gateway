@@ -34,3 +34,15 @@ jobs:
       - run: node tests/reflector_combo_ui.js
       - run: node --check d75gateway/web/assets/diagnostics.js
       - run: node tests/diagnostics_ui.js
+      - run: node --check d75gateway/web/assets/monitor.js
+  demo-browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m tests.browser_v088
+      - run: python -m tests.browser_v089

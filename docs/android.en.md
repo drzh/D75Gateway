@@ -2,13 +2,15 @@
 
 # Android Beta and roadmap
 
-v0.8.8 retains Android 10+ (API 29), ARM64, Kotlin/Chaquopy, Python 3.13, and application ID `org.d75gateway.preview`. The maintainer reports all v0.8.7 tests passed with both Android hotfixes. This release adds native service and document picker source; no local Android SDK is available, so the v0.8.8 APK, locked-screen operation and native file handling are not yet validated.
+v0.8.9 Beta targets Android 10+ ARM64, versionCode 809, application ID `org.d75gateway.preview`. Home-screen continuity was user-tested on v0.8.8. Verify handover, screen lock and audio on the new APK.
 
 ## Build and install
 
-1. Push the source and open [GitHub Actions](https://github.com/drzh/D75Gateway/actions). Run **Android Preview APK → Run workflow → main**, or push `v0.8.8`. Download `D75Gateway-Android-arm64-preview` after success (workflow and artifact names retained). APKs are not automatically attached to public Releases.
+1. Push the source and open [GitHub Actions](https://github.com/drzh/D75Gateway/actions). Run **Android Preview APK → Run workflow → main**, or push `v0.8.9`. Download `D75Gateway-Android-arm64-preview` after success (workflow and artifact names retained). APKs are not automatically attached to public Releases.
 2. Alternatively install JDK 17, Gradle 8.10.2, Android SDK platform 35/build-tools 35.0.0 and Python 3.13 on Linux; run `bash scripts/build_android.sh`. AGP 8.8.2, Kotlin 2.0.21 and Chaquopy 17.2.0 remain unchanged. Output: `dist/D75Gateway-Android-arm64-preview.apk`.
-3. Debug signing is for testing only. Different keys can prevent in-place upgrades. Export important data before uninstalling; uninstall deletes app-private data. Stable signing remains future work; never commit keys.
+3. For stable signing configure GitHub Actions secrets `D75_KEYSTORE_B64`, `D75_STORE_PASSWORD`, `D75_KEY_ALIAS`, `D75_KEY_PASSWORD`. For local builds replace the Base64 secret with D75_KEYSTORE pointing to the absolute keystore path. The signed output ends in -signed.apk. Without secrets the workflow builds a temporary debug preview. Back up the key privately. Export data before changing signing identities. Uninstalling erases private data.
+
+Default route changes are coalesced. Recovery waits for idle RX/TX and honors explicit unlink and refusal. The battery button opens system settings. See [RX monitoring](demo.en.md).
 
 ## Operation and background service
 

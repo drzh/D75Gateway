@@ -4,6 +4,11 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothSocket
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.media.AudioTrack
+import android.media.AudioFormat
+import android.media.AudioAttributes
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,6 +24,45 @@ import kotlin.concurrent.thread
 // must be confirmed on real hardware before claiming compatibility.
 @SuppressLint("MissingPermission")
 class RadioBridge(context: Context) {
+    private val networks = context.getSystemService(ConnectivityManager::class.java)
+    private val changed = AtomicBoolean(false)
+    private val callback = object : ConnectivityManager.NetworkCallback() {
+        private var initial = true
+        override fun onAvailable(network: Network) {
+            if (!initial) changed.set(true)
+            initial = false
+        }
+        override fun onLost(network: Network) {
+            initial = false
+            changed.set(true)
+        }
+    }
+    init { runCatching { networks?.registerDefaultNetworkCallback(callback) } }
+    fun networkChanged(): Boolean = changed.getAndSet(false)
+
+    // Only called on the receive monitor worker. Never touch the SPP reader.
+    private var output: AudioTrack? = null
+    fun playAudio(encoded: String, volume: Int) {
+        if (isStopping()) return
+        val pcm = Base64.decode(encoded, Base64.NO_WRAP)
+        require(pcm.size == 320)
+        val track = output ?: AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(8000)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+            .setBufferSizeInBytes(maxOf(1920, AudioTrack.getMinBufferSize(8000,
+                AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)))
+            .setTransferMode(AudioTrack.MODE_STREAM).build().also { output = it; it.play() }
+        track.setVolume(volume.coerceIn(0, 100) / 100f)
+        check(track.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING) == pcm.size)
+    }
+    fun flushAudio() {
+        val track = output ?: return
+        output = null
+        try { track.pause(); track.flush() } finally { track.release() }
+    }
     private val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
     private val stopping = AtomicBoolean(false)
     private var active: NativeConnection? = null
@@ -33,7 +77,9 @@ class RadioBridge(context: Context) {
         val socket = device.createRfcommSocketToServiceRecord(UUID.fromString("00001101-0000-1000-8000-00805F9B34FB"))
         return NativeConnection(socket).also { active = it; it.start() }
     }
-    fun requestStop() { stopping.set(true) }
+    fun requestStop() {
+        if (!stopping.getAndSet(true)) runCatching { networks?.unregisterNetworkCallback(callback) }
+    }
     @Synchronized fun stop() { requestStop(); active?.close() }
     fun devicesJson(): String {
         val out = JSONArray()

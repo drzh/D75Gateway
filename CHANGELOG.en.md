@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 0.8.9 — Offline demo and optional RX monitoring
+
+- Run `python -m d75gateway --demo` or `D75Gateway.exe --demo`. In-memory radio and reflector transports reuse session logic, tasks and the Dashboard. The demo uses loopback only and never opens Bluetooth or a live reflector.
+- Eleven scenarios, a stepped clock, authenticated v1 API, stable selectors and Playwright regression with optional silent WebM capture. See the [demo and monitoring guide](docs/demo.en.md).
+- Bilingual RX monitor with independent volume, off by default. Browsers use Web Audio and Android uses service-owned AudioTrack. Real speech requires a separately installed compatible decoder. The demo uses a test tone.
+- Android version code 809 retains the foreground service and adds route recovery, battery settings and optional stable signing. The maintainer verified Home-screen Bluetooth continuity on v0.8.8. See [Android](docs/android.en.md).
+
 ## 0.8.8 — Stable layout and Android Beta
 
 - Persistent task summary and independently scrollable overlay; reserve stable geometry for notices and live station fields across RX/TX/idle/disconnect, task completion and long errors. Full details remain accessible. Preserve responsive layout, language and density settings.

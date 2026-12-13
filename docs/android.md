@@ -2,13 +2,15 @@
 
 # Android Beta 与后续路线
 
-v0.8.8 延续 Android 10+（API 29）ARM64、Kotlin/Chaquopy、Python 3.13、应用 ID `org.d75gateway.preview`。维护者已报告 v0.8.7（含两项 Android hotfix）全部测试通过；本版新增原生 Service 和文件选择器源码，开发环境没有 Android SDK，尚未构建 v0.8.8 APK 或验证锁屏、文件选择等实体行为。
+v0.8.9 Beta 支持 Android 10+ ARM64，版本码 809，应用 ID 为 `org.d75gateway.preview`。v0.8.8 返回桌面蓝牙连续性已经实测通过。新 APK 需复测网络切换、锁屏及监听。
 
 ## 构建与安装
 
-1. 推送源码后进入 [GitHub Actions](https://github.com/drzh/D75Gateway/actions)，选择 **Android Preview APK → Run workflow → main**，也可通过 `v0.8.8` tag 触发。成功后下载 `D75Gateway-Android-arm64-preview`，解压取得 APK（沿用原 workflow/artifact 名称）。APK 不自动上传公开 Release。
+1. 推送源码后进入 [GitHub Actions](https://github.com/drzh/D75Gateway/actions)，选择 **Android Preview APK → Run workflow → main**，也可通过 `v0.8.9` tag 触发。成功后下载 `D75Gateway-Android-arm64-preview`，解压取得 APK（沿用原 workflow/artifact 名称）。APK 不自动上传公开 Release。
 2. Linux 构建机安装 JDK 17、Gradle 8.10.2、Android SDK platform 35/build-tools 35.0.0、Python 3.13。运行 `bash scripts/build_android.sh`；AGP 8.8.2、Kotlin 2.0.21、Chaquopy 17.2.0 不变。输出 `dist/D75Gateway-Android-arm64-preview.apk`。
-3. debug 签名仅用于测试，签名不同可能无法覆盖安装。先导出重要数据；卸载会删除私有目录。正式稳定签名后续实现，不提交密钥。
+3. 固定签名需要配置 GitHub Actions Secrets `D75_KEYSTORE_B64`, `D75_STORE_PASSWORD`, `D75_KEY_ALIAS`, `D75_KEY_PASSWORD`。本地构建用 D75_KEYSTORE 指向密钥库绝对路径，替代 Base64 参数。固定签名包以 -signed.apk 结尾。未配置时仍构建临时 debug 预览包。请私下备份密钥，签名变化前导出用户数据，卸载会清空私有目录。
+
+默认网络切换后合并短时间内的回调，待接收和发射空闲后再重连。保留显式断开及服务器拒绝状态。电池按钮打开系统设置。另见 [接收监听](demo.md)。
 
 ## 使用与后台运行
 

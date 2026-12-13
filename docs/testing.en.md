@@ -104,3 +104,7 @@ Run `python -m unittest tests.v087` and optionally `python -m tests.browser_v087
 - `python -m tests.browser_v088 --browser /path/to/chromium`: 16 combinations of 1366/1024/390/320 px, Chinese/English and compact/comfortable. Compare actual module/control geometry through task additions/completion/expiry, RX/TX/idle, errors and overlay details; verify the export message contract (not native Android).
 - Device acceptance: build APK, grant Bluetooth/notification permissions, configure with TX off initially. Switch apps, lock for 5/30/60 minutes, verify RX and reopening, then authorized TX, local Echo, continuous audio, Bluetooth disconnect, notification Stop, Web Stop vs native Stop. Check duplicate start, permission denial, OS force-stop and no automatic TX on reopening.
 - Test config/favorite/Hosts JSON import/export, history and diagnostics exports, cancellation, UTF-8 and the 4 MiB export limit. Document picker must not stop the service. Measure battery use and OEM restrictions. Simulation does not substitute for APK/device acceptance.
+
+## v0.8.9
+
+`python -m unittest tests.v089` · `python -m tests.browser_v089` · [Demo and RX acceptance](demo.en.md)

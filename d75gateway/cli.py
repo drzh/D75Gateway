@@ -29,10 +29,13 @@ from d75gateway.web.control import UI_LANGS
 
 def main(argv=None, managed=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if managed is None and "--demo" in argv:
+        from d75gateway.demo import main as demo_main
+        return demo_main(argv)
     if managed is None and argv[:1] == ['--web-ui']:
         from d75gateway.managed_app import headless
         return headless(argv[1:])
-    parser = argparse.ArgumentParser(description=__doc__, epilog="Use --web-ui as the first argument for managed Web setup without a radio connection.")
+    parser = argparse.ArgumentParser(description=__doc__, epilog="Use --demo for an isolated offline Dashboard or --web-ui as the first argument for managed Web setup without a radio connection.")
     parser.add_argument('--callsign', required=True)
     parser.add_argument('--address', help='Bluetooth MAC address')
     parser.add_argument('--data-dir', type=Path, default=DEFAULT_DATA_DIR, help='Private runtime assets directory (default: package resources/ on Linux, LOCALAPPDATA/D75Gateway on Windows)')

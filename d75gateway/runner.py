@@ -217,6 +217,9 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
         banks = web_banks(args.audio_dir, args.voice_dir, bank, args.language, logger.info)
         web = WebControl(hosts, banks, args.language, args.web_settings_file, args.callsign, logger.info, args.web_language, updater=updater, history=history, history_error=history_error)
         web.metrics = metrics
+        if managed or args.web_bind == '127.0.0.1':
+            from d75gateway.rx_audio import local_monitor
+            web.audio = local_monitor(getattr(transport, 'bridge', None))
         if managed:
             web.monitor = managed.monitor
             managed.attach(web)
@@ -248,6 +251,7 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
                     s.history = SessionHistory(history) if history else None
                     s.metrics = metrics
                     try:
+                        network_tick = getattr(transport, 'network_tick', None)
                         s.start(monotonic())
                         if web: web.publish(store, s, monotonic(), True)
                         while not stopping.is_set():
@@ -262,6 +266,8 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
                                 s.link.receive(monotonic())
                             update_catalog(monotonic(), s)
                             if web: web.process(store, s, monotonic())
+                            if network_tick:
+                                network_tick(s, monotonic())
                             s.flush_when_idle(monotonic())
                             s.tick(monotonic())
                             if web: web.publish(store, s, monotonic())
@@ -274,6 +280,8 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
                             if s.history:
                                 s.history.finish(monotonic())
                         store.flush(monotonic())
+                        if web and hasattr(web, 'audio'):
+                            web.audio.flush()
                         metrics.disconnected()
                         if web: web.publish(store, None, monotonic(), True)
             except OSError as exc:
@@ -300,6 +308,8 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
             logger.removeHandler(handler)
         resolver.close()
         if web:
+            if hasattr(web, 'audio'):
+                web.audio.close()
             web.close_tasks()
         if updater:
             updater.close()

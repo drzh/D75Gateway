@@ -33,6 +33,10 @@ class LimitedHTTPServer(ThreadingHTTPServer):
 
 
 def serve_web(control, bind, port, token):
+    local = bind == '127.0.0.1'
+    demo_prefix = '/api/demo/v1/'
+    demo = local and getattr(control, 'demo', False)
+
     class Handler(BaseHTTPRequestHandler):
         protocol_version = 'HTTP/1.0'
         def setup(self):
@@ -74,6 +78,13 @@ def serve_web(control, bind, port, token):
                     html = html.replace('<html lang="zh-CN" data-ui-language="zh_CN">',
                                         '<html lang="en" data-ui-language="en_US">', 1)
                 self.reply(200, html, True); return
+            if demo and parsed.path.startswith(demo_prefix):
+                if not self.authorized(): return
+                try:
+                    self.reply(200, control.demo_api(parsed.path[len(demo_prefix):]))
+                except ValueError:
+                    self.reply(404, dict(error='Unknown demo endpoint'))
+                return
             if parsed.path not in ('/api/status','/api/hosts','/api/history','/api/history/last-heard',
                                    '/api/history/stats','/api/history/links','/api/history/export','/api/history/recent',
                                    '/api/config','/api/devices','/api/host-overrides'):
@@ -151,7 +162,9 @@ def serve_web(control, bind, port, token):
             except (OSError, sqlite3.Error):
                 self.reply(503, dict(error='History storage is unavailable; retry later'))
         def do_POST(self):
-            if self.path not in ('/api/command','/api/settings','/api/config','/api/lifecycle','/api/bootstrap'):
+            demo_post = demo and self.path.startswith(demo_prefix)
+            audio_post = local and self.path in ('/api/audio/control', '/api/audio/read')
+            if not (demo_post or audio_post) and self.path not in ('/api/command','/api/settings','/api/config','/api/lifecycle','/api/bootstrap'):
                 self.reply(404,dict(error='not found')); return
             bootstrap = self.path == '/api/bootstrap'
             if bootstrap:
@@ -171,7 +184,19 @@ def serve_web(control, bind, port, token):
                 if n > 32768 and not (isinstance(data, dict) and ((self.path == '/api/command' and data.get('action') == 'host_import') or
                     (self.path == '/api/settings' and 'favorites' in data and 'favorites_expected' in data))):
                     raise ValueError('invalid body size')
-                if bootstrap:
+                if demo_post:
+                    if not isinstance(data, dict):
+                        raise ValueError('JSON object required')
+                    self.reply(200, control.demo_api(self.path[len(demo_prefix):], data))
+                elif audio_post:
+                    audio = getattr(getattr(control, 'control', control), 'audio', None)
+                    if audio is None:
+                        self.reply(409, dict(error='Gateway stopped'))
+                    elif self.path.endswith('/read'):
+                        self.reply(200, audio.read())
+                    else:
+                        self.reply(200, audio.configure(data))
+                elif bootstrap:
                     if (not isinstance(data, dict) or set(data) != {'ticket'} or
                         not control.consume_ticket(data['ticket'])):
                         self.reply(401, dict(error='Invalid or expired launch ticket')); return
@@ -212,7 +237,7 @@ def render_dashboard():
     assets = Path(__file__).with_name('assets')
     html = (assets / 'dashboard.html').read_text(encoding='utf-8')
     html = html.replace('@@VERSION@@', __version__)
-    for name in ('dashboard.css', 'i18n.js', 'dashboard.js', 'favorites.js', 'operations.js', 'reflector_combo.js', 'diagnostics.js', 'management.js'):
+    for name in ('dashboard.css', 'i18n.js', 'dashboard.js', 'favorites.js', 'operations.js', 'reflector_combo.js', 'diagnostics.js', 'monitor.js', 'management.js'):
         marker = '@@' + name.upper() + '@@'
         if html.count(marker) != 1:
             raise ValueError('Missing or duplicate dashboard asset marker: ' + name)

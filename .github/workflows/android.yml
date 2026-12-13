@@ -66,10 +66,29 @@ jobs:
           gradle --version
       - name: Shared regression
         run: python -m tests.run_offline
-      - name: Build debug-signed ARM64 preview
-        run: bash scripts/build_android.sh
+      - name: Build ARM64 APK
+        env:
+          KEY_B64: ${{ secrets.D75_KEYSTORE_B64 }}
+          D75_STORE_PASSWORD: ${{ secrets.D75_STORE_PASSWORD }}
+          D75_KEY_ALIAS: ${{ secrets.D75_KEY_ALIAS }}
+          D75_KEY_PASSWORD: ${{ secrets.D75_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$KEY_B64" ]]; then
+            umask 077
+            export D75_KEYSTORE="$RUNNER_TEMP/d75.jks"
+            trap 'rm -f "$D75_KEYSTORE"' EXIT
+            printf '%s' "$KEY_B64" | base64 --decode > "$D75_KEYSTORE"
+          elif [[ -n "$D75_STORE_PASSWORD$D75_KEY_ALIAS$D75_KEY_PASSWORD" ]]; then
+            echo "::error::Missing D75_KEYSTORE_B64"
+            exit 1
+          else
+            echo "::warning::Temporary debug identity for preview only"
+          fi
+          unset KEY_B64
+          bash scripts/build_android.sh
       - uses: actions/upload-artifact@v6
         with:
           name: D75Gateway-Android-arm64-preview
-          path: dist/D75Gateway-Android-arm64-preview.apk
+          path: dist/D75Gateway-Android-arm64-*.apk
           if-no-files-found: error
