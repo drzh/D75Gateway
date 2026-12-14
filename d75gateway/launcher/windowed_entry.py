@@ -43,7 +43,9 @@ def alert(message):
 
 
 def main():
-    directory = Path(os.environ.get('LOCALAPPDATA', str(Path.home() / 'AppData' / 'Local'))) / 'D75Gateway'
+    # Keep even windowed startup logs separate from the live gateway.
+    folder = 'D75Gateway-Demo' if '--demo' in sys.argv[1:] else 'D75Gateway'
+    directory = Path(os.environ.get('LOCALAPPDATA', str(Path.home() / 'AppData' / 'Local'))) / folder
     with standard_streams(directory):
         try:
             args = sys.argv[1:]
@@ -59,11 +61,15 @@ def main():
         except SystemExit as exc:
             code = exc.code if isinstance(exc.code, int) else 1
             # Build smoke tests must fail promptly instead of opening a dialog.
-            if code and sys.argv[1:] != ['--gui-check']:
-                alert('Startup failed. See launcher-startup.log and gateway.log in your D75Gateway data folder.')
+            if code and sys.argv[1:] != ['--gui-check'] and '--demo-check' not in sys.argv[1:]:
+                alert('Startup failed. See launcher-startup.log in ' + folder + '.')
             return code
         except Exception:
             traceback.print_exc()
-            if sys.argv[1:] != ['--gui-check']:
-                alert('Unable to start D75Gateway. See launcher-startup.log in your D75Gateway data folder.')
+            if sys.argv[1:] != ['--gui-check'] and '--demo-check' not in sys.argv[1:]:
+                alert('Unable to start D75Gateway. See launcher-startup.log in ' + folder + '.')
             return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

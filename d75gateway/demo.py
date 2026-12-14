@@ -419,42 +419,96 @@ class Demo(WebControl):
             return self.status()
 
 
+def verify_http(port, token):
+    """Exercise the actual local HTTP server, including authentication."""
+    from http.client import HTTPConnection
+    import json
+
+    def request(path, expected=200, auth=True, body=None):
+        conn = HTTPConnection('127.0.0.1', port, timeout=5)
+        try:
+            headers = {'Authorization': 'Bearer '+token} if auth else {}
+            if body is not None:
+                headers['Content-Type'] = 'application/json'
+            conn.request('GET' if body is None else 'POST', path,
+                         None if body is None else json.dumps(body), headers)
+            reply = conn.getresponse()
+            content = reply.read()
+            if reply.status != expected:
+                raise RuntimeError('Demo HTTP check: {} returned {}'.format(path, reply.status))
+            return content
+        finally:
+            conn.close()
+
+    if b'demo-banner' not in request('/', auth=False):
+        raise RuntimeError('Demo Dashboard assets missing')
+    prefix = '/api/demo/v1/'
+    request(prefix+'status', expected=401, auth=False)
+    request(prefix+'scenario', body={'name':'qso'})
+    for ms, call in ((400, 'N0CALL'), (9000, 'N0DEMO'), (9000, 'N0XYZ')):
+        state = json.loads(request(prefix+'advance', body={'ms':ms}))
+        if not state.get('demo') or state['current_station']['callsign'] != call:
+            raise RuntimeError('Unexpected demo station')
+    return True
+
+
 def main(argv, window=False):
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument('--demo', action='store_true', required=True)
     parser.add_argument('--port', '--web-port', type=int, default=8765)
     parser.add_argument('--demo-profile', choices=['default']+list(SCENARIOS), default='default')
     parser.add_argument('--demo-manual', action='store_true')
+    parser.add_argument('--demo-check', action='store_true', help='Run local authenticated HTTP smoke test and exit')
     parser.add_argument('--web-language', choices=['zh_CN','en_US'], default='zh_CN')
     parser.add_argument('--web-token-file')
     args = parser.parse_args(argv)
+    if not 0 <= args.port <= 65535:
+        parser.error('Invalid Web port')
     token = load_web_token(args.web_token_file) if args.web_token_file else secrets.token_urlsafe(32)
-    demo = Demo(args.demo_manual, args.web_language)
-    if args.demo_profile != 'default':
-        demo.demo_api('scenario', dict(name=args.demo_profile))
-    server, thread = serve_web(demo, '127.0.0.1', args.port, token)
+    demo = Demo(args.demo_manual or args.demo_check, args.web_language)
     stopped = threading.Event()
+    server = thread = pump_thread = None
+
     def pump():
         while not stopped.wait(.01):
             with demo.guard:
                 demo.sync()
-    if not demo.manual:
-        threading.Thread(target=pump, daemon=True).start()
-    url = 'http://127.0.0.1:{}/'.format(server.server_port)
+
     try:
+        if args.demo_profile != 'default':
+            demo.demo_api('scenario', dict(name=args.demo_profile))
+        server, thread = serve_web(demo, '127.0.0.1', 0 if args.demo_check else args.port, token)
+        if args.demo_check:
+            verify_http(server.server_port, token)
+            print('PASS: packaged Demo HTTP, authentication and QSO replay', flush=True)
+            return 0
+        if not demo.manual:
+            pump_thread = threading.Thread(target=pump, daemon=True)
+            pump_thread.start()
+        url = 'http://127.0.0.1:{}/'.format(server.server_port)
         if window:
             import tkinter as tk
+            from tkinter import ttk
             import webbrowser
             root = tk.Tk()
             root.title('D75Gateway DEMO')
-            tk.Label(root, text='Offline demo / 离线演示').pack(padx=32, pady=12)
+            root.resizable(False, False)
+            ttk.Label(root, text='Offline demo / 离线演示').pack(padx=32, pady=12)
+            ttk.Label(root, text='No radio or public reflector / 不连接电台或真实反射器').pack(padx=16)
+            scene = tk.StringVar(value=args.demo_profile if args.demo_profile != 'default' else 'introduction')
+            ttk.Combobox(root, textvariable=scene, state='readonly', values=list(SCENARIOS)).pack(fill='x', padx=20, pady=8)
+            def choose():
+                demo.demo_api('scenario', {'name':scene.get()})
+            ttk.Button(root, text='Run scenario / 运行场景', command=choose).pack(fill='x', padx=20)
             def launch():
                 with demo.guard:
                     demo.ticket = secrets.token_urlsafe(32)
                     demo.ticket_until = monotonic()+90
-                    webbrowser.open(url+'#ticket='+demo.ticket)
-            tk.Button(root, text='Dashboard', command=launch).pack(pady=12)
-            launch()
+                    login_url = url+'#ticket='+demo.ticket
+                webbrowser.open(login_url)
+            ttk.Button(root, text='Dashboard / 控制面板', command=launch).pack(fill='x', padx=20, pady=8)
+            ttk.Button(root, text='Exit demo / 退出演示', command=root.destroy).pack(fill='x', padx=20, pady=(0,12))
+            root.after(0, launch)
             root.mainloop()
         else:
             print('DEMO '+url, flush=True)
@@ -465,6 +519,11 @@ def main(argv, window=False):
         pass
     finally:
         stopped.set()
+        if pump_thread:
+            pump_thread.join(timeout=3)
+        if server:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=3)
         demo.audio.close()
-        server.shutdown()
-        server.server_close()
+    return 0

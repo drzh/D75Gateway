@@ -1,8 +1,16 @@
 name: Android Preview APK
 on:
   workflow_dispatch:
-  push:
-    tags: ['v*']
+  workflow_call:
+    secrets:
+      D75_KEYSTORE_B64:
+        required: false
+      D75_STORE_PASSWORD:
+        required: false
+      D75_KEY_ALIAS:
+        required: false
+      D75_KEY_PASSWORD:
+        required: false
 permissions:
   contents: read
 jobs:
@@ -72,6 +80,7 @@ jobs:
           D75_STORE_PASSWORD: ${{ secrets.D75_STORE_PASSWORD }}
           D75_KEY_ALIAS: ${{ secrets.D75_KEY_ALIAS }}
           D75_KEY_PASSWORD: ${{ secrets.D75_KEY_PASSWORD }}
+          D75_ANDROID_CERT_SHA256: ${{ vars.D75_ANDROID_CERT_SHA256 }}
         run: |
           set -euo pipefail
           if [[ -n "$KEY_B64" ]]; then
@@ -87,8 +96,16 @@ jobs:
           fi
           unset KEY_B64
           bash scripts/build_android.sh
+          shopt -s nullglob
+          apks=(dist/D75Gateway-Android-arm64-*.apk)
+          [[ ${#apks[@]} == 1 ]]
+          python -m scripts.verify_android "${apks[0]}" --sdk "$ANDROID_HOME"
+          (cd dist && sha256sum D75Gateway-Android-arm64-*.apk D75Gateway-Android-arm64-*.signer.txt > ANDROID-SHA256SUMS.txt)
       - uses: actions/upload-artifact@v6
         with:
           name: D75Gateway-Android-arm64-preview
-          path: dist/D75Gateway-Android-arm64-*.apk
+          path: |
+            dist/D75Gateway-Android-arm64-*.apk
+            dist/D75Gateway-Android-arm64-*.signer.txt
+            dist/ANDROID-SHA256SUMS.txt
           if-no-files-found: error

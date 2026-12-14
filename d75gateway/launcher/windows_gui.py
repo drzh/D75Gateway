@@ -2,6 +2,8 @@
 import logging
 import os
 import queue
+import subprocess
+import sys
 import threading
 import webbrowser
 import time
@@ -12,6 +14,12 @@ from d75gateway import __version__
 from d75gateway.managed_app import application, open_dashboard
 from d75gateway.resource_setup import DEFAULT_DATA_DIR
 from d75gateway.launcher.windows_preferences import autostart_enabled, set_autostart, check_version, RELEASE_PAGE
+
+
+def demo_command():
+    # An independent process with an ephemeral loopback port and no real config.
+    entry = [sys.executable] if getattr(sys, 'frozen', False) else [sys.executable, '-m', 'd75gateway.launcher.windowed_entry']
+    return entry + ['--demo', '--port', '0', '--demo-profile', 'qso']
 
 
 class Launcher:
@@ -25,9 +33,10 @@ class Launcher:
         self.local_notice = ''
         self.task_id = None
         self.update_busy = False
+        self.demo_process = None
         root.title('D75Gateway ' + __version__)
-        root.geometry('560x590')
-        root.minsize(490, 530)
+        root.geometry('560x630')
+        root.minsize(490, 565)
         outer = ttk.Frame(root, padding=20)
         outer.pack(fill='both', expand=True)
         ttk.Label(outer, text='D75Gateway', font=('Segoe UI', 24, 'bold')).pack(anchor='w')
@@ -46,6 +55,7 @@ class Launcher:
         self.error = tk.StringVar()
         ttk.Label(outer, textvariable=self.error, wraplength=470, foreground='#b54708').pack(fill='x', pady=6)
         ttk.Button(outer, text='Open Web Dashboard / Settings', command=lambda: self.act('dashboard')).pack(fill='x', pady=(4, 7))
+        ttk.Button(outer, text='Demo Mode / 离线演示', command=lambda: self.act('demo')).pack(fill='x', pady=(0, 7))
         row = ttk.Frame(outer); row.pack(fill='x')
         self.start_btn = ttk.Button(row, text='Start Gateway', command=lambda: self.act('start'))
         self.start_btn.pack(side='left', expand=True, fill='x', padx=(0,3))
@@ -116,6 +126,12 @@ class Launcher:
                 cfg = self.controller.configuration()
                 if not open_dashboard(self.controller, self.url, not cfg['configured']):
                     messagebox.showinfo('Open Dashboard', self.url + '\nUse Copy access token to sign in.', parent=self.root)
+            elif name == 'demo':
+                if self.demo_process and self.demo_process.poll() is None:
+                    self.local_notice = 'Demo window is already open.'
+                else:
+                    self.demo_process = subprocess.Popen(demo_command())
+                    self.local_notice = 'Independent offline demo launched.'
             elif name == 'start':
                 if not self.controller.configuration()['configured']:
                     self.act('dashboard')

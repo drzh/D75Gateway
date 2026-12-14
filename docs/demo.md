@@ -10,6 +10,8 @@ python -m d75gateway --demo --port 8765 --demo-profile qso
 
 在同一台电脑打开终端打印的一次性链接（90 秒有效），按 Ctrl+C 退出。Windows GUI 可用 `D75Gateway.exe --demo`，关闭演示窗口即退出。默认仅监听 127.0.0.1。请单独使用演示令牌和浏览器上下文。配置和历史不读写用户目录。演示不连接蓝牙、不执行外部 DNS 或 UDP 连接、不刷新实际 Hosts。屏幕上 TX 表示虚拟数据流。演示与正式网关需分别启动，不能在线切换。
 
+Windows 启动器新增 **Demo Mode / 离线演示** 按钮，独立进程使用临时回环端口、场景选择和新登录票据，不影响真实网关。关闭演示窗口退出。CI 可用 `--demo --demo-check` 执行本地 HTTP 鉴权和场景重放后退出，不打开浏览器。
+
 ## 自动化契约 v1
 
 自动化可用 `--demo-manual --web-token-file PATH`，令牌为 32 至 128 位 URL 安全字符，Linux 文件权限 600。请求使用 `Authorization: Bearer TOKEN`。POST 使用 JSON 对象和 `Content-Type: application/json`。下表路径均相对 `/api/demo/v1/`，正式模式返回 404。
@@ -32,11 +34,4 @@ python -m d75gateway --demo --port 8765 --demo-profile qso
 
 仅在本机回环面板可用，默认关闭。切换开关仅影响本地接收监听。无麦克风、录音、外部上传或 TX 操作。真实模式只取已发往手台的网络接收帧前 9 字节，不含慢数据。输入和 PCM 队列各最多 10 帧，拥塞时丢弃旧帧。结束、关闭和断线时清空。浏览器为单一播放端，停止拉取约 4 秒后自动关闭。Android 原生输出由服务维持，离开面板前如需静音请关闭监听。
 
-解码器不随包分发。按授权自行构建兼容库，桌面设置 D75_RX_DECODER 为可信绝对路径。Android 在构建前将获准的 ARM64 库 libd75rx.so 和依赖放入 android/app/src/main/jniLibs/arm64-v8a/。接口为无参 d75_reset 和 d75_decode（9 字节 D-STAR AMBE 3600×2400 输入，160 个单声道 8 kHz 小端有符号 16 位样本输出，成功返回 0）。可选适配器 scripts/d75rx.cpp 面向提供 mbe_decodeDStarDVData 的 [mbelib-neo](https://github.com/arancormonk/mbelib-neo)，需自行核对版本和授权。尚未使用真实库编译或验证音质。缺库时开关禁用。
-
-```bash
-c++ -std=c++17 -O2 -fPIC -shared scripts/d75rx.cpp -o libd75rx.so -lmbe-neo
-export D75_RX_DECODER="$PWD/libd75rx.so"
-```
-
-以上为 Linux 示例，链接名称及路径以本地安装为准。先低音量验证，关注长时间 RX 的丢帧、延迟和 20 ms 节奏。
+请参阅 [可选解码器指南](decoder.md) 中更新的 mbelib-neo 2.2 适配器、CMake 构建、ABI 自检及部署方式。真实语音仍需验证。

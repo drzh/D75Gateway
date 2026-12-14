@@ -3,7 +3,7 @@
 # Repository instructions for coding assistants
 
 - Read `docs/architecture.md` and `docs/testing.md` before changes.
-- Runtime targets: Linux/Pi-Star Bullseye ARM32, Python 3.7+, and experimental Windows x64 with CPython 3.12; standard library only for the gateway core. Optional Windows tray dependencies are bundled into the executable; PyInstaller is a build-time tool.
+- Runtime targets: Linux/Raspberry Pi OS ARM32, Python 3.7+, and experimental Windows x64 with CPython 3.12; standard library only for the gateway core. Optional Windows tray dependencies are bundled into the executable; PyInstaller is a build-time tool.
 - Preserve RFCOMM channel 2, 50 ms header gap and 20 ms voice scheduling; do not introduce catch-up bursts.
 - Keep Bluetooth/UDP ownership in the runner thread. Web operations go through bounded command queue; do not block radio event loop with DNS or fsync during streams.
 - Never report success before valid server acknowledgement; preserve desired vs confirmed state, explicit unlink, refused-state handling, and listen-only/OKRO gates.

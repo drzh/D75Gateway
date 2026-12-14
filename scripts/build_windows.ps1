@@ -24,6 +24,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Executable version smoke test failed' }
 if ($LASTEXITCODE -ne 0) { throw 'Executable CLI smoke test failed' }
 & $exe --gui-check
 if ($LASTEXITCODE -ne 0) { throw 'Executable GUI dependency smoke test failed' }
+# Test the real frozen entry points and authenticated HTTP server, not just imports.
+& $exe --demo --help
+if ($LASTEXITCODE -ne 0) { throw 'Executable Demo argument parser failed' }
+& $exe --demo --demo-check
+if ($LASTEXITCODE -ne 0) { throw 'Executable Demo HTTP test failed' }
+$smoke = Start-Process -FilePath $gui -ArgumentList @('--demo','--demo-check') -PassThru
+if (-not $smoke.WaitForExit(60000)) { Stop-Process -Id $smoke.Id -Force; throw 'Windowed Demo check timed out' }
+if ($smoke.ExitCode -ne 0) { throw 'Windowed Demo HTTP test failed' }
 $testDir = Join-Path ([System.IO.Path]::GetTempPath()) ('d75gateway-test-' + [guid]::NewGuid())
 try {
     & $exe --resources --install-defaults --data-dir $testDir

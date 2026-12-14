@@ -2,7 +2,16 @@
 
 # D75Gateway
 
-**版本 0.8.9** · Windows（原生预览）、Linux、Raspberry Pi / Pi-Star、WSL2 · [GitHub](https://github.com/drzh/D75Gateway)
+**版本 0.9.0** · Windows x64、Linux、Raspberry Pi、Android ARM64、WSL2 · [GitHub](https://github.com/drzh/D75Gateway)
+
+## 0.9.0 — 跨平台发布准备
+
+- [Linux 独立安装与 systemd 用户服务](docs/deployment.md)，不支持 Pi-Star 安装。
+- Windows GUI 独立演示按钮，两 EXE 实际 HTTP 鉴权自检。
+- Windows/Android Tag 统一构建，APK 签名验证、校验和及草稿发布。
+- [可选本地解码器构建及自检](docs/decoder.md)，不捆绑声码器库。
+
+[v0.9.0 发布说明](docs/release-notes-v0.9.0.md)。维护者已报告 v0.8.9 验收通过；新版本原生构建及实体测试仍需完成。
 
 ## 0.8.9 — 离线演示与可选接收监听
 
@@ -13,7 +22,7 @@
 
 [v0.8.9 发布说明](docs/release-notes-v0.8.9.md)
 
-D75Gateway 是为 Kenwood TH-D75 开发的轻量级 D-STAR 蓝牙网关。Linux 使用 Python 3.7+ 与支持 Classic RFCOMM 的蓝牙控制器，核心仅依赖 Python 标准库。原生 Windows x64 版本使用 CPython Winsock 蓝牙接口，用户无需安装 Python 或 WSL。维护者实测通过 v0.8.8，本次 v0.8.9 开发包需重新验收。macOS 暂不支持。
+D75Gateway 是为 Kenwood TH-D75 开发的轻量级 D-STAR 蓝牙网关。Linux 使用 Python 3.7+ 与支持 Classic RFCOMM 的蓝牙控制器，核心仅依赖 Python 标准库。原生 Windows x64 版本使用 CPython Winsock 蓝牙接口，用户无需安装 Python 或 WSL。维护者报告 v0.8.9 验收通过，本版需重新验收。macOS 暂不支持。
 
 ## 主要功能
 
@@ -63,7 +72,7 @@ python3 -m d75gateway --callsign N0CALL --self-test
 python3 -m tests.run_offline
 ```
 
-如已下载源码包，解压后进入目录即可。可选 `python3 -m pip install .`。原 `d75_web_gateway.py` 入口仍兼容。默认资源只复制缺少的文件，绝不覆盖用户已有语音和 Hosts。只读 Pi-Star 应选择独立可写的 `--data-dir`，程序不会修改系统挂载或安装服务。
+如已下载源码包，解压后进入目录即可。可选 `python3 -m pip install .`。原 `d75_web_gateway.py` 入口仍兼容。默认资源只复制缺少的文件，绝不覆盖用户已有语音和 Hosts。如需持久部署请使用独立可写的 `--data-dir`。
 
 ### 管理模式（推荐）
 
@@ -126,6 +135,6 @@ node tests/diagnostics_ui.js
 python3 scripts/check_docs.py
 ```
 
-提交后确认 CI 通过，再推送与内部版本一致的 `v0.8.9` 标签。工作流构建 Windows 双 EXE、源码和 Wheel，创建待审核 Draft Release，不覆盖已发布版本。中英文文档需同步维护，代码标识符、协议和命令参数保持英文。
+提交后确认 CI 通过，再推送与内部版本一致的 `v0.9.0` 标签。工作流构建 Windows 双 EXE、Android APK、源码和 Wheel，创建待审核 Draft Release，不覆盖已发布版本。中英文文档需同步维护，代码标识符、协议和命令参数保持英文。
 
 仓库不应包含私有蓝牙抓包、呼号/MAC、令牌、用户历史或可变运行数据。维护者提供的默认语音/Hosts 为显式打包例外，公开分发授权尚未独立核实。项目尚未选定统一许可证；公开访问本身不等同于开源许可。发布前确认第三方权利与实际 Windows/电台测试结果。

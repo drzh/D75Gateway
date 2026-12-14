@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 0.9.0
+
+- Add per-user Linux installer and systemd service, independent Windows Demo launch and binary HTTP check.
+- Coordinate cross-platform draft releases with APK version/signature checks.
+- Correct optional mbelib-neo 2.2 adapter and add local build/check tools. Native hardware validation pending.
+
 ## 0.8.9 — Offline demo and optional RX monitoring
 
 - Run `python -m d75gateway --demo` or `D75Gateway.exe --demo`. In-memory radio and reflector transports reuse session logic, tasks and the Dashboard. The demo uses loopback only and never opens Bluetooth or a live reflector.

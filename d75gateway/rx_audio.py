@@ -21,10 +21,22 @@ class Decoder:
         lib.d75_reset()
 
     def decode(self, data):
+        if len(data) != 9:
+            raise ValueError('Expected nine AMBE bytes')
         out = ctypes.create_string_buffer(320)
         if self.lib.d75_decode(data, out) != 0:
             raise ValueError('Decoder failed')
         return out.raw
+
+
+def load_decoder(path):
+    """Bind the documented ABI; only load a user-approved local library."""
+    lib = ctypes.CDLL(str(path))
+    lib.d75_reset.argtypes = []
+    lib.d75_reset.restype = None
+    lib.d75_decode.argtypes = [ctypes.c_char_p, ctypes.c_void_p]
+    lib.d75_decode.restype = ctypes.c_int
+    return lib
 
 
 def local_monitor(bridge=None):
@@ -34,11 +46,7 @@ def local_monitor(bridge=None):
         path = 'libd75rx.so'
     if bridge is not None or os.path.isabs(path):
         try:
-            lib = ctypes.CDLL(path)
-            lib.d75_reset.argtypes = []
-            lib.d75_reset.restype = None
-            lib.d75_decode.argtypes = [ctypes.c_char_p, ctypes.c_void_p]
-            lib.d75_decode.restype = ctypes.c_int
+            lib = load_decoder(path)
             factory = lambda: Decoder(lib)
         except (AttributeError, OSError):
             pass

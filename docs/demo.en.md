@@ -10,6 +10,8 @@ python -m d75gateway --demo --port 8765 --demo-profile qso
 
 Open the printed one-use URL on the same computer within 90 seconds. Press Ctrl+C to exit. Windows GUI users can start `D75Gateway.exe --demo` and close the demo window to exit. Use a separate browser context and demo token. Only 127.0.0.1 is bound. Configuration and events live in memory. No Bluetooth, external DNS, reflector sockets or real Hosts downloads are used. TX is simulated. Live and demo modes require separate launches.
 
+The Windows launcher also has a **Demo Mode / 离线演示** button. It starts a separate process on an ephemeral loopback port, with a scenario selector and a fresh browser ticket. The live gateway is unchanged. Close the demo window to exit. For CI, `--demo --demo-check` runs a local authenticated HTTP replay and exits; it does not open a browser.
+
 ## Automation contract v1
 
 Use `--demo-manual --web-token-file PATH` for automation. Supply 32 to 128 URL-safe characters in a private file (mode 600 on Linux). Send `Authorization: Bearer TOKEN` and JSON objects with `Content-Type: application/json` for POST. All paths below are relative to `/api/demo/v1/`. Live mode returns 404.
@@ -32,11 +34,4 @@ Stable data-testid values include page-overview, demo-banner, now-talking, curre
 
 Available only on loopback. Monitoring starts off and never accesses the microphone, records, uploads, or changes TX. It copies nine bytes of network voice after radio delivery without slow data. Input and PCM queues each retain up to ten frames and drop older frames under load. Stream end, disconnect and switch-off flush the queues. Use one browser listener. A four-second read lease stops abandoned browser playback. On Android the service retains native output when the Dashboard closes. Turn it off explicitly to mute it.
 
-No decoder is distributed. Build an approved compatible library and set D75_RX_DECODER to its trusted absolute path on desktop. For Android, locally stage the approved ARM64 libd75rx.so and dependencies in android/app/src/main/jniLibs/arm64-v8a/ before building. Export d75_reset with no arguments and d75_decode taking nine bytes of D-STAR AMBE 3600x2400 and an output buffer for 160 mono 8 kHz signed little-endian 16-bit samples. Return zero on success. The optional scripts/d75rx.cpp adapter targets [mbelib-neo](https://github.com/arancormonk/mbelib-neo) with mbe_decodeDStarDVData. Review the exact API and redistribution rights. Compilation against the real library and speech quality remain unverified. Missing libraries disable the switch.
-
-```bash
-c++ -std=c++17 -O2 -fPIC -shared scripts/d75rx.cpp -o libd75rx.so -lmbe-neo
-export D75_RX_DECODER="$PWD/libd75rx.so"
-```
-
-Adjust the Linux example for the installed linker name and paths. Start at low volume and verify drops, latency and 20 ms pacing on extended RX.
+See the [optional decoder guide](decoder.en.md) for the corrected mbelib-neo 2.2 adapter, CMake build, local ABI check and deployment. Real speech verification is still required.

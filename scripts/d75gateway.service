@@ -1,0 +1,17 @@
+# Managed by D75Gateway install_linux.sh. Use systemctl --user edit for overrides.
+[Unit]
+Description=D75Gateway local D-STAR management service
+
+[Service]
+Type=simple
+UMask=0077
+WorkingDirectory=%h/.local/share/d75gateway
+EnvironmentFile=-%h/.config/d75gateway/decoder.env
+ExecStart="%h/.local/share/d75gateway-app/current/venv/bin/python" -I -m d75gateway --web-ui --data-dir "%h/.local/share/d75gateway" --web-port 8765
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=45s
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

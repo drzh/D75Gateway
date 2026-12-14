@@ -29,6 +29,10 @@ from d75gateway.web.control import UI_LANGS
 
 def main(argv=None, managed=None):
     argv = sys.argv[1:] if argv is None else list(argv)
+    if managed is None and argv == ["--version"]:
+        from d75gateway import __version__
+        print(__version__)
+        return 0
     if managed is None and "--demo" in argv:
         from d75gateway.demo import main as demo_main
         return demo_main(argv)

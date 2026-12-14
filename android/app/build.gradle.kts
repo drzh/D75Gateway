@@ -10,8 +10,8 @@ android {
         applicationId = "org.d75gateway.preview"
         minSdk = 29
         targetSdk = 35
-        versionCode = 809
-        versionName = "0.8.9-beta"
+        versionCode = 900
+        versionName = "0.9.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     val keystore = System.getenv("D75_KEYSTORE")

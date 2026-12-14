@@ -4,7 +4,7 @@
 
 完整且同样适用的英文约定见 [AGENTS.en.md](AGENTS.en.md)。
 
-- 修改前阅读 [架构](docs/architecture.md) 与 [测试](docs/testing.md)。核心仅依赖标准库，兼容 Linux/Pi-Star Bullseye ARM32、Python 3.7+、Windows x64 Python 3.12；托盘与 PyInstaller 属于可选构建依赖。
+- 修改前阅读 [架构](docs/architecture.md) 与 [测试](docs/testing.md)。核心仅依赖标准库，兼容 Linux/Raspberry Pi OS ARM32、Python 3.7+、Windows x64 Python 3.12；托盘与 PyInstaller 属于可选构建依赖。
 - 保留 RFCOMM channel 2、50 ms header gap 和 20 ms 语音帧调度，不产生追赶突发；Windows 高精度时钟及分 provider select 保持不变。
 - Runner 独占蓝牙/UDP；Web 使用有界队列。DNS、HTTP、fsync、SQL、日志和监控不得阻塞实时语音循环。
 - 保留期望/确认状态、拒绝及显式断开；收到匹配确认前不能报连接成功；TX 明确授权并遵循 OKRO。Echo、本地播报不转发公网；无 Web PTT。
