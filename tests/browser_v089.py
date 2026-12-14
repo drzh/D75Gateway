@@ -30,7 +30,9 @@ try:
             page.reload()
             expect(page.get_by_test_id('demo-banner')).to_be_visible()
             page.locator('#lang-'+language).click()
-            page.wait_for_function('!languageBusy && !refreshing')
+            page.wait_for_function(
+                "() => !languageBusy && !refreshing"
+            )
             page.locator('#demoScene').select_option('qso')
             page.locator('#demoRun').click()
             expect(page.get_by_test_id('current-callsign')).to_have_text('N0CALL')
