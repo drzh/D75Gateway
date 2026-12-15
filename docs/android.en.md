@@ -2,17 +2,17 @@
 
 # Android Beta and roadmap
 
-v0.9.0 targets Android 10+ ARM64, versionCode 900, application ID `org.d75gateway.preview`. Home-screen continuity was user-tested on v0.8.8. Verify handover, screen lock and audio on the new APK.
+v0.9.1 targets Android 10+ ARM64, versionCode 901, application ID `org.d75gateway.preview`. Home-screen continuity was user-tested on v0.8.8. Verify handover, screen lock and audio on the new APK.
 
 ## Build and install
 
-1. Push the source and open [GitHub Actions](https://github.com/drzh/D75Gateway/actions). Run **Android Preview APK → Run workflow → main**, or push `v0.9.0`. Download `D75Gateway-Android-arm64-preview` after success (workflow and artifact names retained). The tag build attaches the verified APK and certificate report to the unified draft release (not a published release).
+1. Push the source and open [GitHub Actions](https://github.com/drzh/D75Gateway/actions). Run **Android Preview APK → Run workflow → main**, or push `v0.9.1`. Download `D75Gateway-Android-arm64-preview` after success (workflow and artifact names retained). The tag build attaches the verified APK and certificate report to the unified draft release (not a published release).
 2. Alternatively install JDK 17, Gradle 8.10.2, Android SDK platform 35/build-tools 35.0.0 and Python 3.13 on Linux; run `bash scripts/build_android.sh`. AGP 8.8.2, Kotlin 2.0.21 and Chaquopy 17.2.0 remain unchanged. Output: `dist/D75Gateway-Android-arm64-preview.apk`.
 3. For stable signing configure GitHub Actions secrets `D75_KEYSTORE_B64`, `D75_STORE_PASSWORD`, `D75_KEY_ALIAS`, `D75_KEY_PASSWORD`. For local builds replace the Base64 secret with D75_KEYSTORE pointing to the absolute keystore path. The signed output ends in -signed.apk. Without secrets the workflow builds a temporary debug preview. Back up the key privately. Export data before changing signing identities. Uninstalling erases private data.
 
 Default route changes are coalesced. Recovery waits for idle RX/TX and honors explicit unlink and refusal. The battery button opens system settings. See [RX monitoring](demo.en.md).
 
-Optional repository variable `D75_ANDROID_CERT_SHA256` pins the previously approved certificate digest; a mismatched signer or debug fallback then fails CI. Keep the same application ID and signing key for in-place upgrades. The application version code is 900. Verify the actual APK and previous-key upgrade before publishing.
+Optional repository variable `D75_ANDROID_CERT_SHA256` pins the previously approved certificate digest; a mismatched signer or debug fallback then fails CI. Keep the same application ID and signing key for in-place upgrades. The application version code is 901. Verify the actual APK and previous-key upgrade before publishing.
 
 ## Operation and background service
 
@@ -36,6 +36,10 @@ Keep AndroidRadioTransport, public BluetoothSocket SPP UUID `00001101-0000-1000-
 | v0.8.7 Preview | Maintainer reports tests passed |
 | v0.8.8 Beta | Stable layout, connectedDevice service and file operations; new APK and locked-screen acceptance |
 | v0.8.9 RC | Network handover, reconnect, battery/long-running stability and stable signing |
-| v0.9.0 | Formal Windows/Linux/Android support after hardware acceptance; Linux installer/systemd |
+| v0.9.1 | Formal Windows/Linux/Android support after hardware acceptance; Linux installer/systemd |
 
 References: [Chaquopy](https://chaquo.com/chaquopy/doc/current/android.html), [Android foreground service types](https://developer.android.com/develop/background-work/services/fgs/service-types). Review [licensing notices](../NOTICE.en.md) before distribution.
+
+## Local decoder build
+
+Use the [decoder setup guide](decoder.en.md). The public build ignores previously staged JNI decoder libraries; explicitly select an approved local JNI directory for a private APK. Public verification rejects the decoder files. Keep the same signing key for an in-place update.

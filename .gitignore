@@ -76,3 +76,11 @@ android/**/build/
 # Locally licensed RX decoder and private demonstration captures
 android/app/src/main/jniLibs/
 captures/
+
+# Private decoder preference and local decoder build outputs
+decoder.local.json
+*.so
+*.so.*
+*.dll
+*.lib
+*.a

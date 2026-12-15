@@ -6,15 +6,15 @@
 
 ```bash
 git push origin main
-git tag -a v0.9.0 -m "Release D75Gateway v0.9.0"
-git push origin v0.9.0
+git tag -a v0.9.1 -m "Release D75Gateway v0.9.1"
+git push origin v0.9.1
 ```
 
 Native Windows executable 工作流执行 Windows 回归、两 EXE 构建和 smoke test，上传 artifact。Release job 检查 tag、Linux/JS 回归、双语文档及 Windows 校验和，构建 wheel、源码并准备草稿：
 
 - `D75Gateway-Windows-x64.zip`（GUI/CLI、双语指南及许可通知）
-- `D75Gateway-v0.9.0-source.zip`
-- `d75gateway-0.9.0-py3-none-any.whl`
+- `D75Gateway-v0.9.1-source.zip`
+- `d75gateway-0.9.1-py3-none-any.whl`
 - `D75Gateway-Android-arm64-signed.apk` / `D75Gateway-Android-arm64-preview.apk`
 - APK signer report (`*.signer.txt`)
 - `SHA256SUMS.txt`

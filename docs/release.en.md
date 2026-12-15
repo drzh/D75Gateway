@@ -6,15 +6,15 @@ Run the offline tests and confirm the main branch CI is green. The package versi
 
 ```bash
 git push origin main
-git tag -a v0.9.0 -m "Release D75Gateway v0.9.0"
-git push origin v0.9.0
+git tag -a v0.9.1 -m "Release D75Gateway v0.9.1"
+git push origin v0.9.1
 ```
 
 The **Native Windows executable** workflow runs the native offline regression, builds and smoke-tests both EXEs, and uploads `D75Gateway-Windows-x64`. The release job validates the tag, runs Linux offline tests and JavaScript checks, verifies the Windows checksums, builds the wheel and source archive, and creates a draft GitHub Release containing:
 
 - `D75Gateway-Windows-x64.zip` (windowed GUI and console CLI, documentation and dependency notices)
-- `D75Gateway-v0.9.0-source.zip`
-- `d75gateway-0.9.0-py3-none-any.whl`
+- `D75Gateway-v0.9.1-source.zip`
+- `d75gateway-0.9.1-py3-none-any.whl`
 - `D75Gateway-Android-arm64-signed.apk` / `D75Gateway-Android-arm64-preview.apk`
 - APK signer report (`*.signer.txt`)
 - `SHA256SUMS.txt`

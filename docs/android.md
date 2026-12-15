@@ -2,17 +2,17 @@
 
 # Android Beta 与后续路线
 
-v0.9.0 支持 Android 10+ ARM64，版本码 900，应用 ID 为 `org.d75gateway.preview`。v0.8.8 返回桌面蓝牙连续性已经实测通过。新 APK 需复测网络切换、锁屏及监听。
+v0.9.1 支持 Android 10+ ARM64，版本码 901，应用 ID 为 `org.d75gateway.preview`。v0.8.8 返回桌面蓝牙连续性已经实测通过。新 APK 需复测网络切换、锁屏及监听。
 
 ## 构建与安装
 
-1. 推送源码后进入 [GitHub Actions](https://github.com/drzh/D75Gateway/actions)，选择 **Android Preview APK → Run workflow → main**，也可通过 `v0.9.0` tag 触发。成功后下载 `D75Gateway-Android-arm64-preview`，解压取得 APK（沿用原 workflow/artifact 名称）。Tag 构建将验证后的 APK 与签名报告加入统一草稿 Release，不自动公开发布。
+1. 推送源码后进入 [GitHub Actions](https://github.com/drzh/D75Gateway/actions)，选择 **Android Preview APK → Run workflow → main**，也可通过 `v0.9.1` tag 触发。成功后下载 `D75Gateway-Android-arm64-preview`，解压取得 APK（沿用原 workflow/artifact 名称）。Tag 构建将验证后的 APK 与签名报告加入统一草稿 Release，不自动公开发布。
 2. Linux 构建机安装 JDK 17、Gradle 8.10.2、Android SDK platform 35/build-tools 35.0.0、Python 3.13。运行 `bash scripts/build_android.sh`；AGP 8.8.2、Kotlin 2.0.21、Chaquopy 17.2.0 不变。输出 `dist/D75Gateway-Android-arm64-preview.apk`。
 3. 固定签名需要配置 GitHub Actions Secrets `D75_KEYSTORE_B64`, `D75_STORE_PASSWORD`, `D75_KEY_ALIAS`, `D75_KEY_PASSWORD`。本地构建用 D75_KEYSTORE 指向密钥库绝对路径，替代 Base64 参数。固定签名包以 -signed.apk 结尾。未配置时仍构建临时 debug 预览包。请私下备份密钥，签名变化前导出用户数据，卸载会清空私有目录。
 
 默认网络切换后合并短时间内的回调，待接收和发射空闲后再重连。保留显式断开及服务器拒绝状态。电池按钮打开系统设置。另见 [接收监听](demo.md)。
 
-可选仓库变量 `D75_ANDROID_CERT_SHA256` 固定已批准证书指纹；签名不匹配或回退到 debug 包会使 CI 失败。保持相同应用 ID 和密钥才能覆盖升级。版本码为 900，发布前验证实际 APK 及原密钥升级。
+可选仓库变量 `D75_ANDROID_CERT_SHA256` 固定已批准证书指纹；签名不匹配或回退到 debug 包会使 CI 失败。保持相同应用 ID 和密钥才能覆盖升级。版本码为 901，发布前验证实际 APK 及原密钥升级。
 
 ## 使用与后台运行
 
@@ -36,6 +36,10 @@ v0.9.0 支持 Android 10+ ARM64，版本码 900，应用 ID 为 `org.d75gateway.
 | v0.8.7 Preview | 维护者已报告通过测试 |
 | v0.8.8 Beta | 稳定布局、connectedDevice 服务与文件操作；新 APK 及锁屏验收 |
 | v0.8.9 RC | 网络切换、自动重连、电池与长期稳定性、固定签名 |
-| v0.9.0 | 硬件验收后 Windows/Linux/Android 正式支持、Linux 安装器/systemd |
+| v0.9.1 | 硬件验收后 Windows/Linux/Android 正式支持、Linux 安装器/systemd |
 
 参考 [Chaquopy](https://chaquo.com/chaquopy/doc/current/android.html)、[Android 前台服务类型](https://developer.android.com/develop/background-work/services/fgs/service-types)。发布前审查 [授权声明](../NOTICE.md)。
+
+## 本地解码 APK
+
+参见 [解码器指南](decoder.md)。公开构建默认忽略旧 JNI 目录，私有 APK 需显式指定已批准的本地库。保留原签名以覆盖升级。

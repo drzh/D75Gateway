@@ -24,6 +24,9 @@ function displayRX(a){
     $('rxToggle').setAttribute('aria-pressed',String(active));
     if(document.activeElement!==$('rxVolume'))$('rxVolume').value=a?.volume??65;
     $('rxVolume').disabled=!a?.available;
+    // Keep fixed geometry: full loader error is available as a tooltip and in logs.
+    $('rxState').title=a?.decoder_error||'';
+    $('rxToggle').title=a?.decoder_error||'';
     text('rxState',a?.failed?(zh?'解码或播放失败':'Audio error'):
         !a?.available?(zh?'解码器不可用':'No decoder'):
         a.tone?(zh?'模拟音':'Test tone'):a.native?'Android':(zh?'浏览器':'Browser'));

@@ -2,7 +2,15 @@
 
 # D75Gateway
 
-**版本 0.9.0** · Windows x64、Linux、Raspberry Pi、Android ARM64、WSL2 · [GitHub](https://github.com/drzh/D75Gateway)
+**版本 0.9.1** · Windows x64、Linux、Raspberry Pi、Android ARM64、WSL2 · [GitHub](https://github.com/drzh/D75Gateway)
+
+## 0.9.1 - 本地解码器部署与启动器修复
+
+- [本地解码器一键配置与持久化](docs/decoder.md)。
+- Windows Demo 重开网页、统一界面语言。
+- Android 私有解码 APK 显式打包，Linux 安装依赖检查。
+
+[v0.9.1 发布说明](docs/release-notes-v0.9.1.md)。v0.9.0 三平台真实监听已通过维护者实测，新版仍需复测。
 
 ## 0.9.0 — 跨平台发布准备
 
@@ -135,6 +143,6 @@ node tests/diagnostics_ui.js
 python3 scripts/check_docs.py
 ```
 
-提交后确认 CI 通过，再推送与内部版本一致的 `v0.9.0` 标签。工作流构建 Windows 双 EXE、Android APK、源码和 Wheel，创建待审核 Draft Release，不覆盖已发布版本。中英文文档需同步维护，代码标识符、协议和命令参数保持英文。
+提交后确认 CI 通过，再推送与内部版本一致的 `v0.9.1` 标签。工作流构建 Windows 双 EXE、Android APK、源码和 Wheel，创建待审核 Draft Release，不覆盖已发布版本。中英文文档需同步维护，代码标识符、协议和命令参数保持英文。
 
 仓库不应包含私有蓝牙抓包、呼号/MAC、令牌、用户历史或可变运行数据。维护者提供的默认语音/Hosts 为显式打包例外，公开分发授权尚未独立核实。项目尚未选定统一许可证；公开访问本身不等同于开源许可。发布前确认第三方权利与实际 Windows/电台测试结果。

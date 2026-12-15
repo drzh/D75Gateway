@@ -80,7 +80,7 @@ class MainActivity : Activity() {
             allowContentAccess = true
             setSupportMultipleWindows(false)
             javaScriptCanOpenWindowsAutomatically = false
-            userAgentString += " D75GatewayAndroid/0.9.0"
+            userAgentString += " D75GatewayAndroid/0.9.1"
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView, callback: android.webkit.ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean =

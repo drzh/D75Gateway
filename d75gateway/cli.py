@@ -33,6 +33,9 @@ def main(argv=None, managed=None):
         from d75gateway import __version__
         print(__version__)
         return 0
+    if managed is None and argv[:1] == ["--decoder"]:
+        from d75gateway.decoder_config import main as decoder_main
+        return decoder_main(argv[1:])
     if managed is None and "--demo" in argv:
         from d75gateway.demo import main as demo_main
         return demo_main(argv)

@@ -461,7 +461,10 @@ def main(argv, window=False):
     parser.add_argument('--demo-check', action='store_true', help='Run local authenticated HTTP smoke test and exit')
     parser.add_argument('--web-language', choices=['zh_CN','en_US'], default='zh_CN')
     parser.add_argument('--web-token-file')
+    parser.add_argument('--demo-reopen-file', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
+    if args.demo_reopen_file and (not window or not args.demo_reopen_file.is_absolute() or args.demo_reopen_file.name != "reopen" or not args.demo_reopen_file.parent.name.startswith("d75demo-")):
+        parser.error('Invalid launcher reopen signal')
     if not 0 <= args.port <= 65535:
         parser.error('Invalid Web port')
     token = load_web_token(args.web_token_file) if args.web_token_file else secrets.token_urlsafe(32)
@@ -491,23 +494,35 @@ def main(argv, window=False):
             from tkinter import ttk
             import webbrowser
             root = tk.Tk()
-            root.title('D75Gateway DEMO')
+            from d75gateway.launcher.demo_process import consume_reopen
+            from d75gateway.launcher.localization import translate
+            tr = lambda value: translate(args.web_language, value)
+            root.title('D75Gateway - ' + tr('Offline demo'))
             root.resizable(False, False)
-            ttk.Label(root, text='Offline demo / 离线演示').pack(padx=32, pady=12)
-            ttk.Label(root, text='No radio or public reflector / 不连接电台或真实反射器').pack(padx=16)
+            ttk.Label(root, text=tr('Offline demo')).pack(padx=32, pady=12)
+            ttk.Label(root, text=tr('No radio or public reflector')).pack(padx=16)
             scene = tk.StringVar(value=args.demo_profile if args.demo_profile != 'default' else 'introduction')
             ttk.Combobox(root, textvariable=scene, state='readonly', values=list(SCENARIOS)).pack(fill='x', padx=20, pady=8)
             def choose():
                 demo.demo_api('scenario', {'name':scene.get()})
-            ttk.Button(root, text='Run scenario / 运行场景', command=choose).pack(fill='x', padx=20)
+            ttk.Button(root, text=tr('Run scenario'), command=choose).pack(fill='x', padx=20)
             def launch():
                 with demo.guard:
                     demo.ticket = secrets.token_urlsafe(32)
                     demo.ticket_until = monotonic()+90
                     login_url = url+'#ticket='+demo.ticket
-                webbrowser.open(login_url)
-            ttk.Button(root, text='Dashboard / 控制面板', command=launch).pack(fill='x', padx=20, pady=8)
-            ttk.Button(root, text='Exit demo / 退出演示', command=root.destroy).pack(fill='x', padx=20, pady=(0,12))
+                webbrowser.open(login_url, new=2)
+            ttk.Button(root, text=tr('Dashboard'), command=launch).pack(fill='x', padx=20, pady=8)
+            ttk.Button(root, text=tr('Exit demo'), command=root.destroy).pack(fill='x', padx=20, pady=(0,12))
+            def watch_parent():
+                action = consume_reopen(args.demo_reopen_file)
+                if action == 'exit':
+                    root.destroy(); return
+                if action == 'reopen':
+                    root.deiconify(); root.lift(); launch()
+                root.after(250, watch_parent)
+            if args.demo_reopen_file:
+                root.after(250, watch_parent)
             root.after(0, launch)
             root.mainloop()
         else:

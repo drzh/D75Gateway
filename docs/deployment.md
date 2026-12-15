@@ -10,7 +10,7 @@
 
 ```bash
 sudo apt install python3-venv python3-pip python3-setuptools python3-wheel bluetooth util-linux
-bash scripts/install_linux.sh --wheel /path/to/d75gateway-0.9.0-py3-none-any.whl
+bash scripts/install_linux.sh --wheel /path/to/d75gateway-0.9.1-py3-none-any.whl
 ```
 
 若系统已有符合 pyproject 要求的构建工具，可省略 `--wheel` 从本地源码构建；否则使用发布的 wheel。默认安装但不启动、不启用服务。无用户 systemd 的环境使用 `--no-service`，此时不修改服务。`--enable` 启用登录时启动，`--start` 立即启动管理服务，二者需显式提供。
@@ -64,3 +64,7 @@ journalctl --user -u d75gateway -f
 先停服务及任何手动运行的同一数据目录实例，备份运行数据，再在新源码中运行安装器。新环境安装及检查成功才切换 current，旧环境保留；不要删除历史数据。旧版使用其他 `--data-dir` 时先停止全部实例，再手工迁移所需文件（不自动迁移旧包目录）。要回滚，停止服务后将 current 链接恢复到选定旧版本目录，再重新启动。保留用户的 systemd drop-in；安装器拒绝覆盖不同内容的主 unit。删除安装目录前先 disable/stop；数据目录需另行确认再处理。
 
 真实 systemd 启动、Pi 蓝牙权限、开机运行及长时间通联仍需实体验收。另见 [可选解码器](decoder.md) 与 [发布流程](release.md)。
+
+## 构建依赖
+
+推荐 `--wheel` 离线升级。源码构建可指定 `--build-python /path/to/venv/bin/python`（需 setuptools >=61、wheel、pip），或显式使用 `--install-build-deps` 在临时隔离虚拟环境安装依赖（需联网）。[本地解码](decoder.md)。

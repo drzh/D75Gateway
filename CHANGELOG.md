@@ -2,6 +2,11 @@
 
 # 更新记录
 
+## 0.9.1
+
+- 本地解码器安装、配置持久化与 Android 私有打包。
+- Windows Demo 重开及语言统一，Linux 依赖检查与 CSP 测试修复。
+
 ## 0.9.0
 
 - 新增 Linux 普通用户安装器及 systemd 服务、Windows 独立演示入口及二进制 HTTP 自检。

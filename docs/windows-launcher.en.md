@@ -14,3 +14,7 @@ The Windows x64 build bundles Python, Tcl/Tk, optional tray libraries, Dashboard
 The Start with Windows checkbox writes a per-user Run entry only after explicit opt-in and starts the same packaged GUI with `--minimized`. Unchecking removes the entry. Moving the executable requires enabling it again. Check for Updates is a manual HTTPS request to the official GitHub release API; it compares stable version numbers and offers to open the releases page, without downloading or installing anything. COM/SPP is not a second backend; native RFCOMM channel 2 remains the transport. The maintainer reports successful v0.8.5 testing; the v0.8.8 frozen package and radio still need a fresh Windows regression.
 
 The browser header shows **简体中文** and **English** side by side, including the setup page. The saved dashboard language survives launcher restart, independently of the AMBE voice.
+
+## v0.9.1 launcher behavior
+
+Click Demo Mode again to reopen the existing independent demo with a fresh one-use browser ticket. If the demo process exited, a new one starts. The native demo starts with the launcher language. The launcher and tray follow the shared UI language setting; raw technical errors remain untranslated. For local decoder selection see [decoder setup](decoder.en.md).

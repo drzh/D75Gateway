@@ -2,6 +2,11 @@
 
 # Changelog
 
+## 0.9.1
+
+- Local decoder setup, persisted selection, explicit private Android APK, and loader diagnostics.
+- Demo reopen, localized Windows launcher/tray, Linux build dependency preflight and CSP regression.
+
 ## 0.9.0
 
 - Add per-user Linux installer and systemd service, independent Windows Demo launch and binary HTTP check.

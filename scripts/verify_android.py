@@ -36,6 +36,8 @@ def main():
     mode = {'D75Gateway-Android-arm64-signed.apk':'signed', 'D75Gateway-Android-arm64-preview.apk':'preview'}.get(args.apk.name)
     if not mode:
         parser.error('Unexpected APK filename')
+    from scripts.setup_rx_decoder import apk_libraries
+    apk_libraries(args.apk, local=False)
     tools = args.sdk / 'build-tools/35.0.0'
     def run(tool, *argv):
         return subprocess.check_output([str(tools/tool), *argv, str(args.apk)], encoding='utf-8')

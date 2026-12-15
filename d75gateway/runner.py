@@ -219,7 +219,7 @@ def _run_recovery(args, bank, hosts, logger, incomplete=False, history=None, his
         web.metrics = metrics
         if managed or args.web_bind == '127.0.0.1':
             from d75gateway.rx_audio import local_monitor
-            web.audio = local_monitor(getattr(transport, 'bridge', None))
+            web.audio = local_monitor(getattr(transport, 'bridge', None), args.data_dir, logger.warning)
         if managed:
             web.monitor = managed.monitor
             managed.attach(web)

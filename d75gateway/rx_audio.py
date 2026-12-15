@@ -3,6 +3,7 @@ import base64
 from collections import deque
 import ctypes
 import math
+from pathlib import Path
 import os
 import struct
 import threading
@@ -31,7 +32,12 @@ class Decoder:
 
 def load_decoder(path):
     """Bind the documented ABI; only load a user-approved local library."""
-    lib = ctypes.CDLL(str(path))
+    # Use only the approved library directory for adjacent Windows dependencies.
+    if os.name == "nt" and os.path.isabs(str(path)) and hasattr(os, "add_dll_directory"):
+        with os.add_dll_directory(str(Path(path).parent)):
+            lib = ctypes.CDLL(str(path))
+    else:
+        lib = ctypes.CDLL(str(path))
     lib.d75_reset.argtypes = []
     lib.d75_reset.restype = None
     lib.d75_decode.argtypes = [ctypes.c_char_p, ctypes.c_void_p]
@@ -39,23 +45,29 @@ def load_decoder(path):
     return lib
 
 
-def local_monitor(bridge=None):
-    factory = None
-    path = os.environ.get('D75_RX_DECODER', '')
-    if bridge is not None:
-        path = 'libd75rx.so'
-    if bridge is not None or os.path.isabs(path):
-        try:
+def local_monitor(bridge=None, data=None, log=None):
+    from d75gateway.decoder_config import selected
+    factory, error, source = None, '', 'android' if bridge is not None else 'none'
+    try:
+        path = 'libd75rx.so' if bridge is not None else None
+        if bridge is None:
+            path, source = selected(data)
+        if path is None:
+            error = 'No approved local decoder selected'
+        else:
             lib = load_decoder(path)
             factory = lambda: Decoder(lib)
-        except (AttributeError, OSError):
-            pass
-    return Monitor(factory, bridge)
+    except (AttributeError, OSError, ValueError) as exc:
+        error = '{}: {}'.format(type(exc).__name__, exc)[:500]
+    if error and log:
+        log('RX monitor unavailable: %s' % error)
+    return Monitor(factory, bridge, error, source)
 
 
 class Monitor:
-    def __init__(self, factory=None, bridge=None):
+    def __init__(self, factory=None, bridge=None, error="", source="none"):
         self.factory, self.bridge = factory, bridge
+        self.decoder_error, self.decoder_source = error, source
         self.enabled = self.closed = self.failed = False
         self.volume, self.dropped, self.generation = 65, 0, 0
         self.input, self.output = deque(maxlen=10), deque(maxlen=10)
@@ -66,7 +78,8 @@ class Monitor:
     def status(self):
         return dict(available=bool(self.factory) and not self.closed, enabled=self.enabled,
                     native=self.bridge is not None, volume=self.volume, dropped=self.dropped,
-                    generation=self.generation, failed=self.failed, tone=self.factory is TestTone)
+                    generation=self.generation, failed=self.failed, tone=self.factory is TestTone,
+                    decoder_error=self.decoder_error, decoder_source=self.decoder_source)
 
     def configure(self, data):
         if (not isinstance(data, dict) or not data or set(data)-{'volume', 'enabled'}
@@ -81,6 +94,8 @@ class Monitor:
                 self.enabled = False
                 self.flush()
                 self.failed = False
+                if self.factory:
+                    self.decoder_error = ""
                 if data['enabled']:
                     self.lease = time.monotonic()+4
                     self.enabled = True
@@ -147,7 +162,8 @@ class Monitor:
                     if len(self.output) == self.output.maxlen:
                         self.dropped += 1
                     self.output.append((tag, pcm))
-            except Exception:
+            except Exception as exc:
+                self.decoder_error = "{}: {}".format(type(exc).__name__, exc)[:500]
                 self.enabled, self.failed = False, True
                 self.flush()
                 current = self.generation

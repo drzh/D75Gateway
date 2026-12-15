@@ -3,6 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("com.chaquo.python")
 }
+val localDecoderDir = providers.gradleProperty("d75LocalDecoderDir").orNull
 android {
     namespace = "org.d75gateway.preview"
     compileSdk = 35
@@ -10,9 +11,18 @@ android {
         applicationId = "org.d75gateway.preview"
         minSdk = 29
         targetSdk = 35
-        versionCode = 900
-        versionName = "0.9.0"
+        versionCode = 901
+        versionName = "0.9.1"
         ndk { abiFilters += "arm64-v8a" }
+    }
+    // Default builds never include locally staged vocoder libraries.
+    sourceSets.getByName("main").jniLibs.setSrcDirs(
+        if (localDecoderDir == null) emptyList<File>() else listOf(file(localDecoderDir)))
+    if (localDecoderDir != null) {
+        require(file(localDecoderDir).isAbsolute && file(localDecoderDir).isDirectory)
+        for (name in listOf("libd75rx.so", "libmbe-neo.so")) {
+            require(file(localDecoderDir).resolve("arm64-v8a/$name").isFile) { "Missing local decoder $name" }
+        }
     }
     val keystore = System.getenv("D75_KEYSTORE")
     if (!keystore.isNullOrBlank()) {
@@ -44,7 +54,7 @@ val stagePython by tasks.registering(Sync::class) {
 chaquopy {
     defaultConfig {
         version = "3.13"
-        buildPython("python3.13")
+        buildPython(providers.gradleProperty("d75BuildPython").orElse("python3.13").get())
         extractPackages("d75gateway")
     }
     sourceSets { getByName("main") { srcDir(layout.buildDirectory.dir("shared-python").get().asFile) } }

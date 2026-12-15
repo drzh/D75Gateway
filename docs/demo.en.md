@@ -35,3 +35,7 @@ Stable data-testid values include page-overview, demo-banner, now-talking, curre
 Available only on loopback. Monitoring starts off and never accesses the microphone, records, uploads, or changes TX. It copies nine bytes of network voice after radio delivery without slow data. Input and PCM queues each retain up to ten frames and drop older frames under load. Stream end, disconnect and switch-off flush the queues. Use one browser listener. A four-second read lease stops abandoned browser playback. On Android the service retains native output when the Dashboard closes. Turn it off explicitly to mute it.
 
 See the [optional decoder guide](decoder.en.md) for the corrected mbelib-neo 2.2 adapter, CMake build, local ABI check and deployment. Real speech verification is still required.
+
+## v0.9.1 launcher behavior
+
+Click Demo Mode again to reopen the existing independent demo with a fresh one-use browser ticket. If the demo process exited, a new one starts. The native demo starts with the launcher language. The launcher and tray follow the shared UI language setting; raw technical errors remain untranslated. For local decoder selection see [decoder setup](decoder.en.md).

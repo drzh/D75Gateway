@@ -40,13 +40,13 @@ class ReleaseTests(unittest.TestCase):
     def test_apk_certificate_pin_and_debug_mode(self):
         cert = 'a'*64
         signers = 'Signer #1 certificate SHA-256 digest: '+cert+'\n'
-        manifest = "package: name='org.d75gateway.preview' versionCode='900' versionName='0.9.0' platformBuildVersionName='15'\n"
+        manifest = "package: name='org.d75gateway.preview' versionCode='901' versionName='0.9.1' platformBuildVersionName='15'\n"
         self.assertEqual(validate(signers, manifest, 'signed', ':'.join(['AA']*32)), cert)
         self.assertEqual(validate(signers, manifest+'application-debuggable\n', 'preview'), cert)
         for args in [(signers, manifest, 'signed', 'b'*64),
                      (signers, manifest+'application-debuggable\n', 'signed', ''),
                      (signers, manifest, 'preview', ''),
-                     (signers, manifest.replace('900', '899'), 'signed', ''),
+                     (signers, manifest.replace('901', '900'), 'signed', ''),
                      (signers+signers.replace('#1','#2'), manifest, 'signed', ''),
                      (signers, manifest+'application-debuggable\n', 'preview', cert)]:
             with self.assertRaises(ValueError):
